@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { formatTime } from "../../systems/pomodoro/formatTime";
+import { formatTime } from "../../../systems/pomodoro/formatTime";
 
 export default function App() {
   const [seconds, setSeconds] = useState(25 * 60);
