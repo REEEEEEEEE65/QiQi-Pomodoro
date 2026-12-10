@@ -524,9 +524,17 @@ textarea:focus-visible {
   min-height: calc(100vh - 56px);
 }
 
+.focus-home-button,
 .focus-settings-button {
   position: absolute;
   top: 0;
+}
+
+.focus-home-button {
+  left: 0;
+}
+
+.focus-settings-button {
   right: 0;
 }
 

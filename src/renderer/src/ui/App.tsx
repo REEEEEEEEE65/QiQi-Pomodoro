@@ -595,6 +595,17 @@ function App() {
       {/* FOKUSANSICHT: Die spätere Auto-Ausblendung wird separat ergänzt. */}
       {screen === "focus" && (
         <section className="focus-screen">
+          {/* Home beendet die aktuelle Lernphase sofort und kehrt zur Startansicht zurück. */}
+          <button
+            className="icon-button focus-home-button"
+            onClick={resetTimer}
+            aria-label="Zum Home-Screen zurückkehren"
+            title="Home"
+          >
+            ⌂
+          </button>
+
+          {/* Die Einstellungen bleiben wie bisher oben rechts erreichbar. */}
           <button
             className="icon-button focus-settings-button"
             onClick={openSettings}
