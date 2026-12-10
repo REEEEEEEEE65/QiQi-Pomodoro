@@ -940,6 +940,11 @@ function App() {
   const [uiPositions, setUiPositions] = useState<UiPositions>(readSavedUiPositions);
   const [isEditMode, setIsEditMode] = useState(false);
   const [isFocusUiHidden, setIsFocusUiHidden] = useState(false);
+
+  // Die lokale Systemzeit wird alle fünf Sekunden aktualisiert.
+  // Dadurch bleiben Uhrzeit und Datum aktuell, ohne jede Sekunde neu zu rendern.
+  const [systemDateTime, setSystemDateTime] = useState(() => new Date());
+
   const dragState = useRef<{
     id: string;
     pointerId: number;
@@ -953,6 +958,15 @@ function App() {
   useEffect(() => {
     window.localStorage.setItem(UI_POSITIONS_STORAGE_KEY, JSON.stringify(uiPositions));
   }, [uiPositions]);
+
+  // Die Systemuhr wird unabhängig vom Pomodoro-Timer aktualisiert.
+  useEffect(() => {
+    const clockInterval = window.setInterval(() => {
+      setSystemDateTime(new Date());
+    }, 5000);
+
+    return () => window.clearInterval(clockInterval);
+  }, []);
 
   // Nach fünf Sekunden ohne Mausbewegung bleibt in der Fokusansicht nur die Zeit.
   useEffect(() => {
@@ -1351,14 +1365,33 @@ function App() {
               Raumansicht · Platzhalter
             </div>
 
-            <button
-              className="icon-button"
-              onClick={openSettings}
-              aria-label="Einstellungen öffnen"
-              title="Einstellungen"
-            >
-              ⚙
-            </button>
+            <div className="top-bar-actions">
+              <div className="home-system-clock glass-panel" aria-label="Systemzeit und Datum">
+                <span className="home-system-clock-time" aria-live="off">
+                  {systemDateTime.toLocaleTimeString("de-DE", {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                </span>
+                <span className="home-system-clock-date">
+                  {systemDateTime.toLocaleDateString("de-DE", {
+                    weekday: "long",
+                    day: "2-digit",
+                    month: "long",
+                    year: "numeric",
+                  })}
+                </span>
+              </div>
+
+              <button
+                className="icon-button"
+                onClick={openSettings}
+                aria-label="Einstellungen öffnen"
+                title="Einstellungen"
+              >
+                ⚙
+              </button>
+            </div>
           </header>
 
           {/* Während einer aktiven oder pausierten Session bleibt der echte Timer
@@ -1531,6 +1564,25 @@ function App() {
             ⚙
             {renderEditHandle("focus-settings")}
           </button>
+
+          {/* Kleine, verschiebbare Systemuhr ohne Datum; sie blendet sich mit der Fokus-UI aus. */}
+          <div
+            data-ui-movable="focus-clock"
+            style={uiPositionStyle("focus-clock")}
+            className="focus-system-clock ui-movable-surface"
+            aria-label={`Systemzeit ${systemDateTime.toLocaleTimeString("de-DE", {
+              hour: "2-digit",
+              minute: "2-digit",
+            })}`}
+          >
+            <span>
+              {systemDateTime.toLocaleTimeString("de-DE", {
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+            </span>
+            {renderEditHandle("focus-clock")}
+          </div>
 
           <div className="focus-content">
             <div

@@ -181,6 +181,43 @@ textarea:focus-visible {
   backdrop-filter: blur(18px);
 }
 
+/* Uhr und Einstellungsbutton teilen sich die rechte Seite der Home-Kopfzeile. */
+.top-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.home-system-clock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  min-height: 43px;
+  padding: 6px 13px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.home-system-clock-time {
+  font-size: 18px;
+  line-height: 1.1;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-system-clock-date {
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 10px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
 .status-dot {
   width: 7px;
   height: 7px;
@@ -538,6 +575,30 @@ textarea:focus-visible {
   right: 0;
 }
 
+/* Die Fokus-Uhr sitzt standardmäßig unter dem Einstellungsbutton.
+   Ihr eigener Offset wird separat im UI-Positionsspeicher abgelegt. */
+.focus-system-clock {
+  position: absolute;
+  top: 54px;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 76px;
+  min-height: 36px;
+  padding: 7px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.3px;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
 .focus-content {
   width: min(520px, 90%);
   display: flex;
@@ -814,6 +875,22 @@ textarea:focus-visible {
 @media (max-width: 600px) {
   .app {
     padding: 20px;
+  }
+
+  .top-bar-actions {
+    gap: 8px;
+  }
+
+  .home-system-clock {
+    padding: 5px 9px;
+  }
+
+  .home-system-clock-date {
+    font-size: 9px;
+  }
+
+  .focus-system-clock {
+    top: 52px;
   }
 
   .timer-panel {
@@ -2218,6 +2295,7 @@ textarea:focus-visible {
  */
 .focus-home-button,
 .focus-settings-button,
+.focus-system-clock,
 .focus-companion,
 .ui-edit-mode-toggle,
 .focus-timer-panel .timer-heading,
@@ -2242,6 +2320,7 @@ textarea:focus-visible {
  */
 .focus-screen.is-ui-hidden .focus-home-button,
 .focus-screen.is-ui-hidden .focus-settings-button,
+.focus-screen.is-ui-hidden .focus-system-clock,
 .focus-screen.is-ui-hidden .ui-edit-mode-toggle,
 .focus-screen.is-ui-hidden .focus-companion,
 .focus-screen.is-ui-hidden .focus-timer-panel .timer-heading,
@@ -2298,6 +2377,7 @@ textarea:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .focus-home-button,
   .focus-settings-button,
+  .focus-system-clock,
   .focus-companion,
   .ui-edit-mode-toggle,
   .focus-timer-panel,
