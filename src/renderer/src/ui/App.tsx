@@ -229,6 +229,46 @@ function TopicsPanel({
     setNewSubjectName("");
   }
 
+  // Löscht ein ganzes Fach inklusive aller darin gespeicherten Kapitel und Unterthemen.
+  function deleteSubject(subjectId: string) {
+    setSubjects((current) => current.filter((subject) => subject.id !== subjectId));
+  }
+
+  // Löscht ein Kapitel inklusive seiner Unterthemen und Lernziel-Markierung.
+  function deleteChapter(subjectId: string, chapterId: string) {
+    setSubjects((current) =>
+      current.map((subject) =>
+        subject.id !== subjectId
+          ? subject
+          : {
+              ...subject,
+              chapters: subject.chapters.filter((chapter) => chapter.id !== chapterId),
+            }
+      )
+    );
+  }
+
+  // Entfernt nur das ausgewählte Unterthema.
+  function deleteTopic(subjectId: string, chapterId: string, topicId: string) {
+    setSubjects((current) =>
+      current.map((subject) =>
+        subject.id !== subjectId
+          ? subject
+          : {
+              ...subject,
+              chapters: subject.chapters.map((chapter) =>
+                chapter.id !== chapterId
+                  ? chapter
+                  : {
+                      ...chapter,
+                      topics: chapter.topics.filter((topic) => topic.id !== topicId),
+                    }
+              ),
+            }
+      )
+    );
+  }
+
   function renameSubject(subjectId: string, title: string) {
     setSubjects((current) =>
       current.map((subject) =>
@@ -501,6 +541,15 @@ function TopicsPanel({
                   onChange={(event) => renameSubject(subject.id, event.target.value)}
                   aria-label="Fachname"
                 />
+                <button
+                  type="button"
+                  className="topic-delete-button"
+                  onClick={() => deleteSubject(subject.id)}
+                  aria-label={`Fach ${subject.title} löschen`}
+                  title="Fach samt Kapiteln und Unterthemen löschen"
+                >
+                  🗑️
+                </button>
                 <span className="topic-meta">
                   {subject.chapters.length} {subject.chapters.length === 1 ? "Kapitel" : "Kapitel"}
                 </span>
@@ -610,6 +659,15 @@ function TopicsPanel({
                           >
                             <span aria-hidden="true">☆</span>
                           </button>
+                          <button
+                            type="button"
+                            className="topic-delete-button"
+                            onClick={() => deleteChapter(subject.id, chapter.id)}
+                            aria-label={`Kapitel ${chapter.title} löschen`}
+                            title="Kapitel samt Unterthemen löschen"
+                          >
+                            🗑️
+                          </button>
                           <span className="topic-progress" aria-label={`${completedCount} von ${chapter.topics.length} Unterthemen erledigt`}>
                             {completedCount}/{chapter.topics.length}
                           </span>
@@ -618,19 +676,30 @@ function TopicsPanel({
                         {chapter.expanded && (
                           <div className="topic-items">
                             {chapter.topics.map((topic) => (
-                              <label className="topic-item" key={topic.id}>
-                                <input
-                                  type="checkbox"
-                                  checked={topic.completed}
-                                  onChange={() =>
-                                    toggleTopic(subject.id, chapter.id, topic.id)
-                                  }
-                                />
-                                <span className="topic-checkmark" />
-                                <span className={topic.completed ? "topic-item-title completed" : "topic-item-title"}>
-                                  {topic.title}
-                                </span>
-                              </label>
+                              <div className="topic-item-row" key={topic.id}>
+                                <label className="topic-item">
+                                  <input
+                                    type="checkbox"
+                                    checked={topic.completed}
+                                    onChange={() =>
+                                      toggleTopic(subject.id, chapter.id, topic.id)
+                                    }
+                                  />
+                                  <span className="topic-checkmark" />
+                                  <span className={topic.completed ? "topic-item-title completed" : "topic-item-title"}>
+                                    {topic.title}
+                                  </span>
+                                </label>
+                                <button
+                                  type="button"
+                                  className="topic-delete-button topic-delete-subitem"
+                                  onClick={() => deleteTopic(subject.id, chapter.id, topic.id)}
+                                  aria-label={`Unterthema ${topic.title} löschen`}
+                                  title="Unterthema löschen"
+                                >
+                                  🗑️
+                                </button>
+                              </div>
                             ))}
 
                             <div className="topic-add-row topic-add-subitem">

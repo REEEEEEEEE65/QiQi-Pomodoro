@@ -2046,3 +2046,82 @@ textarea:focus-visible {
     max-height: calc(52vh - 48px);
   }
 }
+
+
+/* ---------------------------------------------------------
+   Dezente Löschaktionen für Fächer, Kapitel und Unterthemen
+   --------------------------------------------------------- */
+
+.topic-delete-button {
+  flex: 0 0 auto;
+  width: 25px;
+  height: 25px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 3px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.58;
+  transition:
+    opacity 150ms ease,
+    background 150ms ease,
+    border-color 150ms ease,
+    transform 150ms ease;
+}
+
+.topic-delete-button:hover {
+  opacity: 1;
+  background: rgba(255, 225, 225, 0.12);
+  border-color: rgba(255, 225, 225, 0.2);
+  transform: scale(1.06);
+}
+
+.topic-delete-button:active {
+  transform: scale(0.94);
+}
+
+.topic-delete-button:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.75);
+  outline-offset: 2px;
+}
+
+/* Fach- und Kapitelkopfzeilen behalten ihre bisherige Ausrichtung. */
+.topic-subject-heading .topic-delete-button,
+.topic-chapter-heading .topic-delete-button {
+  align-self: center;
+}
+
+/* Unterthemen bekommen eine eigene Zeile, damit das Mülleimer-Symbol
+   außerhalb des klickbaren Checkbox-Labels liegt und nichts überlagert. */
+.topic-item-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.topic-item-row .topic-item {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.topic-delete-subitem {
+  width: 22px;
+  height: 22px;
+  margin: 0 5px 0 0;
+  font-size: 12px;
+}
+
+.topic-item-row:hover .topic-delete-button,
+.topic-subject-heading:hover .topic-delete-button,
+.topic-chapter-heading:hover .topic-delete-button,
+.topic-delete-button:focus-visible {
+  opacity: 0.9;
+}
