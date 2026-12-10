@@ -1070,3 +1070,270 @@ textarea:focus-visible {
     animation-duration: 0.01ms;
   }
 }
+
+
+/* ---------------------------------------------------------
+   Themengebiete und Kapitelverwaltung
+   --------------------------------------------------------- */
+
+.topics-panel {
+  padding: 20px;
+  min-height: 240px;
+  max-height: min(58vh, 590px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.topics-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.topics-panel-heading h2 {
+  margin: 7px 0 0;
+  font-size: 19px;
+  font-weight: 500;
+}
+
+.topics-count,
+.topic-meta {
+  color: rgba(255, 255, 255, 0.58);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.topic-add-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.topic-add-row input {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.17);
+  border-radius: 9px;
+  outline: none;
+  background: rgba(20, 20, 28, 0.18);
+  color: #fff;
+  font-size: 12px;
+}
+
+.topic-add-row input::placeholder {
+  color: rgba(255, 255, 255, 0.42);
+}
+
+.topic-add-button {
+  flex: 0 0 auto;
+  padding: 9px 11px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  cursor: pointer;
+  font-size: 11px;
+  transition: background 180ms ease;
+}
+
+.topic-add-button:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.topics-list {
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+}
+
+.topic-subject {
+  padding: 10px 11px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.055);
+}
+
+.topic-subject[draggable="true"],
+.topic-chapter[draggable="true"] {
+  cursor: grab;
+}
+
+.topic-subject:active,
+.topic-chapter:active {
+  cursor: grabbing;
+}
+
+.topic-subject-heading,
+.topic-chapter-heading {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.topic-drag-handle {
+  flex: 0 0 auto;
+  color: rgba(255, 255, 255, 0.42);
+  font-size: 18px;
+  line-height: 1;
+  cursor: grab;
+  user-select: none;
+}
+
+.topic-collapse-button {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.85);
+  cursor: pointer;
+  font-size: 20px;
+}
+
+.topic-title-input {
+  width: 100%;
+  min-width: 0;
+  padding: 4px 2px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.subject-title-input {
+  font-size: 13px;
+}
+
+.topic-title-input:focus {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.42);
+}
+
+.topic-chapters {
+  margin: 9px 0 0 18px;
+  padding-left: 12px;
+  border-left: 1px solid rgba(255, 255, 255, 0.15);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.topic-chapter {
+  min-width: 0;
+  padding: 8px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 10px;
+  background: rgba(10, 10, 16, 0.10);
+}
+
+.topic-progress {
+  flex: 0 0 auto;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.topic-items {
+  margin: 8px 0 0 29px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.topic-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.topic-item input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.topic-checkmark {
+  flex: 0 0 15px;
+  width: 15px;
+  height: 15px;
+  border: 1px solid rgba(255, 255, 255, 0.48);
+  border-radius: 50%;
+  background: transparent;
+}
+
+.topic-item input:checked + .topic-checkmark {
+  border-color: #e9d8cd;
+  background: #e9d8cd;
+  box-shadow: inset 0 0 0 3px rgba(75, 67, 75, 0.92);
+}
+
+.topic-item input:focus-visible + .topic-checkmark {
+  outline: 2px solid rgba(255, 235, 220, 0.8);
+  outline-offset: 3px;
+}
+
+.topic-item-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topic-item-title.completed {
+  color: rgba(255, 255, 255, 0.48);
+  text-decoration: line-through;
+}
+
+.topic-add-subitem {
+  margin-top: 5px;
+}
+
+.topic-add-subitem .topic-add-button {
+  width: 34px;
+  padding-inline: 0;
+}
+
+.topic-add-chapter {
+  margin-top: 3px;
+}
+
+.topics-empty {
+  margin: 4px 0;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* Der Timer sitzt unterhalb des Zahnrads und kann es nicht überdecken. */
+.home-session-timer {
+  top: 82px;
+  right: 28px;
+  z-index: 8;
+}
+
+@media (max-width: 980px) {
+  .topics-panel {
+    max-height: 46vh;
+  }
+
+  .home-session-timer {
+    top: 82px;
+    right: 22px;
+  }
+}

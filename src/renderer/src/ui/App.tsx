@@ -10,6 +10,47 @@ type Screen = "home" | "focus" | "settings";
 // Alle Zeitangaben werden intern in Minuten gespeichert.
 type Durations = Record<Phase, number>;
 
+// Themengebiete werden lokal gespeichert. Kapitel gehören immer zu genau
+// einem Fach; Unterthemen gehören immer zu genau einem Kapitel.
+type TopicItem = {
+  id: string;
+  title: string;
+  completed: boolean;
+};
+
+type TopicChapter = {
+  id: string;
+  title: string;
+  expanded: boolean;
+  topics: TopicItem[];
+};
+
+type TopicSubject = {
+  id: string;
+  title: string;
+  expanded: boolean;
+  chapters: TopicChapter[];
+};
+
+const TOPICS_STORAGE_KEY = "qiqi-pomodoro.topics.v1";
+
+function createId(): string {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function readSavedTopics(): TopicSubject[] {
+  try {
+    const raw = window.localStorage.getItem(TOPICS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as TopicSubject[]) : [];
+  } catch {
+    // Beschädigte oder nicht lesbare lokale Daten sollen den App-Start
+    // nicht verhindern. In diesem Fall beginnt die Themenliste leer.
+    return [];
+  }
+}
+
 const DEFAULT_DURATIONS: Durations = {
   focus: 25,
   shortBreak: 5,
@@ -149,6 +190,382 @@ function TimeInputPicker({ value, onChange }: TimeInputPickerProps) {
         </label>
       </div>
     </div>
+  );
+}
+
+
+// Eigenständiges Themenmodul: Fächer und Kapitel sind sortierbar,
+// Unterthemen können abgehakt, aber bewusst nicht per Drag-and-Drop bewegt werden.
+function TopicsPanel() {
+  const [subjects, setSubjects] = useState<TopicSubject[]>(readSavedTopics);
+  const [newSubjectName, setNewSubjectName] = useState("");
+  const [chapterDrafts, setChapterDrafts] = useState<Record<string, string>>({});
+  const [topicDrafts, setTopicDrafts] = useState<Record<string, string>>({});
+  const [draggedSubjectId, setDraggedSubjectId] = useState<string | null>(null);
+  const [draggedChapter, setDraggedChapter] = useState<{
+    subjectId: string;
+    chapterId: string;
+  } | null>(null);
+
+  // Jede Änderung wird unmittelbar lokal gespeichert und ist nach einem
+  // Neustart weiterhin vorhanden.
+  useEffect(() => {
+    window.localStorage.setItem(TOPICS_STORAGE_KEY, JSON.stringify(subjects));
+  }, [subjects]);
+
+  function addSubject() {
+    const title = newSubjectName.trim();
+    if (!title) return;
+    setSubjects((current) => [
+      ...current,
+      { id: createId(), title, expanded: true, chapters: [] },
+    ]);
+    setNewSubjectName("");
+  }
+
+  function renameSubject(subjectId: string, title: string) {
+    setSubjects((current) =>
+      current.map((subject) =>
+        subject.id === subjectId ? { ...subject, title } : subject
+      )
+    );
+  }
+
+  function toggleSubject(subjectId: string) {
+    setSubjects((current) =>
+      current.map((subject) =>
+        subject.id === subjectId
+          ? { ...subject, expanded: !subject.expanded }
+          : subject
+      )
+    );
+  }
+
+  function addChapter(subjectId: string) {
+    const title = (chapterDrafts[subjectId] || "").trim();
+    if (!title) return;
+    setSubjects((current) =>
+      current.map((subject) =>
+        subject.id === subjectId
+          ? {
+              ...subject,
+              expanded: true,
+              chapters: [
+                ...subject.chapters,
+                { id: createId(), title, expanded: true, topics: [] },
+              ],
+            }
+          : subject
+      )
+    );
+    setChapterDrafts((current) => ({ ...current, [subjectId]: "" }));
+  }
+
+  function renameChapter(subjectId: string, chapterId: string, title: string) {
+    setSubjects((current) =>
+      current.map((subject) =>
+        subject.id !== subjectId
+          ? subject
+          : {
+              ...subject,
+              chapters: subject.chapters.map((chapter) =>
+                chapter.id === chapterId ? { ...chapter, title } : chapter
+              ),
+            }
+      )
+    );
+  }
+
+  function toggleChapter(subjectId: string, chapterId: string) {
+    setSubjects((current) =>
+      current.map((subject) =>
+        subject.id !== subjectId
+          ? subject
+          : {
+              ...subject,
+              chapters: subject.chapters.map((chapter) =>
+                chapter.id === chapterId
+                  ? { ...chapter, expanded: !chapter.expanded }
+                  : chapter
+              ),
+            }
+      )
+    );
+  }
+
+  function addTopic(subjectId: string, chapterId: string) {
+    const key = `${subjectId}:${chapterId}`;
+    const title = (topicDrafts[key] || "").trim();
+    if (!title) return;
+    setSubjects((current) =>
+      current.map((subject) =>
+        subject.id !== subjectId
+          ? subject
+          : {
+              ...subject,
+              chapters: subject.chapters.map((chapter) =>
+                chapter.id !== chapterId
+                  ? chapter
+                  : {
+                      ...chapter,
+                      expanded: true,
+                      topics: [
+                        ...chapter.topics,
+                        { id: createId(), title, completed: false },
+                      ],
+                    }
+              ),
+            }
+      )
+    );
+    setTopicDrafts((current) => ({ ...current, [key]: "" }));
+  }
+
+  function toggleTopic(subjectId: string, chapterId: string, topicId: string) {
+    setSubjects((current) =>
+      current.map((subject) =>
+        subject.id !== subjectId
+          ? subject
+          : {
+              ...subject,
+              chapters: subject.chapters.map((chapter) =>
+                chapter.id !== chapterId
+                  ? chapter
+                  : {
+                      ...chapter,
+                      topics: chapter.topics.map((topic) =>
+                        topic.id === topicId
+                          ? { ...topic, completed: !topic.completed }
+                          : topic
+                      ),
+                    }
+              ),
+            }
+      )
+    );
+  }
+
+  function reorderSubjects(targetId: string) {
+    if (!draggedSubjectId || draggedSubjectId === targetId) return;
+    setSubjects((current) => {
+      const from = current.findIndex((item) => item.id === draggedSubjectId);
+      const to = current.findIndex((item) => item.id === targetId);
+      if (from < 0 || to < 0) return current;
+      const next = [...current];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      return next;
+    });
+    setDraggedSubjectId(null);
+  }
+
+  function reorderChapters(subjectId: string, targetId: string) {
+    if (!draggedChapter || draggedChapter.subjectId !== subjectId) return;
+    if (draggedChapter.chapterId === targetId) return;
+    setSubjects((current) =>
+      current.map((subject) => {
+        if (subject.id !== subjectId) return subject;
+        const from = subject.chapters.findIndex(
+          (item) => item.id === draggedChapter.chapterId
+        );
+        const to = subject.chapters.findIndex((item) => item.id === targetId);
+        if (from < 0 || to < 0) return subject;
+        const chapters = [...subject.chapters];
+        const [moved] = chapters.splice(from, 1);
+        chapters.splice(to, 0, moved);
+        return { ...subject, chapters };
+      })
+    );
+    setDraggedChapter(null);
+  }
+
+  return (
+    <section className="topics-panel glass-panel">
+      <div className="topics-panel-heading">
+        <div>
+          <span className="eyebrow">DEIN LERNSTOFF</span>
+          <h2>Meine Themengebiete</h2>
+        </div>
+        <span className="topics-count">
+          {subjects.length} {subjects.length === 1 ? "Fach" : "Fächer"}
+        </span>
+      </div>
+
+      <div className="topic-add-row">
+        <input
+          value={newSubjectName}
+          onChange={(event) => setNewSubjectName(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") addSubject();
+          }}
+          placeholder="Neues Fach, z. B. Chemie"
+          aria-label="Neues Themengebiet"
+        />
+        <button className="topic-add-button" onClick={addSubject}>
+          + Fach
+        </button>
+      </div>
+
+      {subjects.length === 0 ? (
+        <p className="topics-empty">
+          Noch keine Themengebiete vorhanden. Lege dein erstes Fach an.
+        </p>
+      ) : (
+        <div className="topics-list">
+          {subjects.map((subject) => (
+            <article
+              className="topic-subject"
+              key={subject.id}
+              draggable
+              onDragStart={() => setDraggedSubjectId(subject.id)}
+              onDragOver={(event) => event.preventDefault()}
+              onDrop={() => reorderSubjects(subject.id)}
+              onDragEnd={() => setDraggedSubjectId(null)}
+            >
+              <div className="topic-subject-heading">
+                <span className="topic-drag-handle" aria-label="Fach verschieben">⠿</span>
+                <button
+                  className="topic-collapse-button"
+                  onClick={() => toggleSubject(subject.id)}
+                  aria-label={subject.expanded ? "Fach zuklappen" : "Fach aufklappen"}
+                >
+                  {subject.expanded ? "⌄" : "›"}
+                </button>
+                <input
+                  className="topic-title-input subject-title-input"
+                  value={subject.title}
+                  onChange={(event) => renameSubject(subject.id, event.target.value)}
+                  aria-label="Fachname"
+                />
+                <span className="topic-meta">
+                  {subject.chapters.length} {subject.chapters.length === 1 ? "Kapitel" : "Kapitel"}
+                </span>
+              </div>
+
+              {subject.expanded && (
+                <div className="topic-chapters">
+                  {subject.chapters.map((chapter) => {
+                    const completedCount = chapter.topics.filter(
+                      (topic) => topic.completed
+                    ).length;
+                    const chapterDraftKey = `${subject.id}:${chapter.id}`;
+
+                    return (
+                      <div
+                        className="topic-chapter"
+                        key={chapter.id}
+                        draggable
+                        onDragStart={(event) => {
+                          event.stopPropagation();
+                          setDraggedChapter({
+                            subjectId: subject.id,
+                            chapterId: chapter.id,
+                          });
+                        }}
+                        onDragOver={(event) => event.preventDefault()}
+                        onDrop={(event) => {
+                          event.stopPropagation();
+                          reorderChapters(subject.id, chapter.id);
+                        }}
+                        onDragEnd={() => setDraggedChapter(null)}
+                      >
+                        <div className="topic-chapter-heading">
+                          <span className="topic-drag-handle" aria-label="Kapitel verschieben">⠿</span>
+                          <button
+                            className="topic-collapse-button"
+                            onClick={() => toggleChapter(subject.id, chapter.id)}
+                            aria-label={chapter.expanded ? "Kapitel zuklappen" : "Kapitel aufklappen"}
+                          >
+                            {chapter.expanded ? "⌄" : "›"}
+                          </button>
+                          <input
+                            className="topic-title-input"
+                            value={chapter.title}
+                            onChange={(event) =>
+                              renameChapter(subject.id, chapter.id, event.target.value)
+                            }
+                            aria-label="Kapitelname"
+                          />
+                          <span className="topic-progress" aria-label={`${completedCount} von ${chapter.topics.length} Unterthemen erledigt`}>
+                            {completedCount}/{chapter.topics.length}
+                          </span>
+                        </div>
+
+                        {chapter.expanded && (
+                          <div className="topic-items">
+                            {chapter.topics.map((topic) => (
+                              <label className="topic-item" key={topic.id}>
+                                <input
+                                  type="checkbox"
+                                  checked={topic.completed}
+                                  onChange={() =>
+                                    toggleTopic(subject.id, chapter.id, topic.id)
+                                  }
+                                />
+                                <span className="topic-checkmark" />
+                                <span className={topic.completed ? "topic-item-title completed" : "topic-item-title"}>
+                                  {topic.title}
+                                </span>
+                              </label>
+                            ))}
+
+                            <div className="topic-add-row topic-add-subitem">
+                              <input
+                                value={topicDrafts[chapterDraftKey] || ""}
+                                onChange={(event) =>
+                                  setTopicDrafts((current) => ({
+                                    ...current,
+                                    [chapterDraftKey]: event.target.value,
+                                  }))
+                                }
+                                onKeyDown={(event) => {
+                                  if (event.key === "Enter") addTopic(subject.id, chapter.id);
+                                }}
+                                placeholder="Unterthema hinzufügen"
+                                aria-label="Unterthema hinzufügen"
+                              />
+                              <button
+                                className="topic-add-button"
+                                onClick={() => addTopic(subject.id, chapter.id)}
+                              >
+                                +
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+
+                  <div className="topic-add-row topic-add-chapter">
+                    <input
+                      value={chapterDrafts[subject.id] || ""}
+                      onChange={(event) =>
+                        setChapterDrafts((current) => ({
+                          ...current,
+                          [subject.id]: event.target.value,
+                        }))
+                      }
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") addChapter(subject.id);
+                      }}
+                      placeholder="Neues Kapitel hinzufügen"
+                      aria-label="Neues Kapitel"
+                    />
+                    <button
+                      className="topic-add-button"
+                      onClick={() => addChapter(subject.id)}
+                    >
+                      + Kapitel
+                    </button>
+                  </div>
+                </div>
+              )}
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -489,35 +906,7 @@ function App() {
                 </p>
               </div>
 
-              <section className="goal-panel glass-panel">
-                <div className="panel-heading">
-                  <span className="panel-icon">✦</span>
-                  <span>Mein Lernziel</span>
-                </div>
-
-                <label className="field-label" htmlFor="goal">
-                  Aktuelles Ziel
-                </label>
-                <input
-                  id="goal"
-                  className="goal-input"
-                  value={goal}
-                  onChange={(event) => setGoal(event.target.value)}
-                  placeholder="Was möchtest du lernen?"
-                />
-
-                <label className="field-label" htmlFor="goal-details">
-                  Notizen
-                </label>
-                <textarea
-                  id="goal-details"
-                  className="goal-textarea"
-                  value={goalDetails}
-                  onChange={(event) => setGoalDetails(event.target.value)}
-                  placeholder="Zum Beispiel: Kapitel 1 bis 3 wiederholen ..."
-                  rows={3}
-                />
-              </section>
+              <TopicsPanel />
 
               <section className="companion-panel glass-panel">
                 <div className="companion-avatar">♡</div>
