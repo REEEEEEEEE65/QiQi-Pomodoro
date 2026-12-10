@@ -1,0 +1,46 @@
+:root {
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #f8fafc;
+  background: #0b1120;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 1000px; min-height: 650px; }
+button { font: inherit; cursor: pointer; }
+.app-shell {
+  min-height: 100vh; position: relative; overflow: hidden;
+  padding: 34px 5vw 22px;
+  background: radial-gradient(ellipse at 50% 40%, #26354c 0%, #131e31 42%, #0b1120 100%);
+}
+.ambient-glow { position: absolute; border-radius: 999px; filter: blur(90px); opacity: .22; pointer-events: none; }
+.ambient-glow--one { width: 420px; height: 420px; background: #8b9bc8; top: 12%; left: -180px; }
+.ambient-glow--two { width: 360px; height: 360px; background: #8c6b9f; right: -120px; bottom: 4%; }
+.topbar { position: relative; display: flex; align-items: center; gap: 13px; max-width: 1180px; margin: 0 auto; }
+.brand-mark { width: 42px; height: 42px; border: 1px solid #ffffff35; border-radius: 14px; display: grid; place-items: center; background: #ffffff12; font-family: Georgia, serif; font-size: 24px; }
+.brand-title { font-weight: 650; letter-spacing: .02em; }
+.brand-subtitle { color: #aab6c9; font-size: 12px; margin-top: 3px; }
+.topbar-spacer { flex: 1; }
+.status-pill { border: 1px solid #ffffff24; border-radius: 99px; padding: 8px 12px; color: #bdc8d8; font-size: 9px; letter-spacing: .16em; }
+.status-pill span { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #a7d6b7; margin-right: 7px; }
+.welcome-panel { position: relative; max-width: 850px; margin: 12vh auto 0; text-align: center; }
+.eyebrow { color: #b7c4d9; font-size: 10px; letter-spacing: .24em; font-weight: 650; }
+h1 { margin: 16px 0 12px; font-size: clamp(32px, 4vw, 52px); font-weight: 550; letter-spacing: -.045em; }
+.intro { max-width: 590px; margin: 0 auto; color: #b7c3d5; line-height: 1.7; font-size: 14px; }
+.timer-card { width: min(390px, 100%); margin: 38px auto 0; padding: 25px 28px 20px; border: 1px solid #ffffff27; border-radius: 24px; background: #ffffff0d; box-shadow: 0 24px 80px #00000030; backdrop-filter: blur(22px); }
+.timer-label { color: #c4cfdf; font-size: 10px; letter-spacing: .2em; }
+.timer-value { font-size: 64px; line-height: 1.25; font-weight: 300; letter-spacing: .03em; font-variant-numeric: tabular-nums; }
+.timer-track { height: 3px; background: #ffffff22; border-radius: 9px; overflow: hidden; margin: 9px 0 22px; }
+.timer-track div { height: 100%; background: #d7e2f4; transition: width .3s linear; }
+.timer-actions { display: flex; justify-content: center; gap: 10px; }
+.primary-button, .secondary-button { border-radius: 12px; padding: 10px 20px; border: 1px solid #ffffff30; }
+.primary-button { background: #e7edf7; color: #172235; font-weight: 650; }
+.secondary-button { background: #ffffff0c; color: #edf2fa; }
+.timer-note { margin-top: 15px; color: #8493a9; font-size: 10px; }
+.next-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 26px auto 0; max-width: 760px; text-align: left; }
+.mini-card { display: flex; align-items: center; gap: 12px; padding: 14px; border: 1px solid #ffffff1b; border-radius: 15px; background: #ffffff09; }
+.mini-icon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 11px; background: #ffffff12; font-size: 19px; color: #e0e8f5; }
+.mini-card strong { display: block; font-size: 12px; font-weight: 600; }
+.mini-card small { display: block; margin-top: 4px; color: #9eacc1; font-size: 10px; line-height: 1.4; }
+footer { position: absolute; bottom: 20px; left: 0; right: 0; text-align: center; color: #718097; font-size: 9px; letter-spacing: .2em; }
+footer span { padding: 0 6px; }
