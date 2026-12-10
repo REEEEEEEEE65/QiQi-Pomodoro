@@ -1463,6 +1463,14 @@ function App() {
                   >
                     ▶ Start
                   </button>
+                  <button
+                    className="reset-button home-reset-button"
+                    onClick={resetTimer}
+                    aria-label="Timer zurücksetzen"
+                    title="Timer zurücksetzen"
+                  >
+                    ↺
+                  </button>
                 </div>
               </section>
               )}
@@ -1524,14 +1532,6 @@ function App() {
             {renderEditHandle("focus-settings")}
           </button>
 
-          <button
-            type="button"
-            className={`ui-edit-mode-toggle ${isEditMode ? "is-active" : ""}`}
-            onClick={() => setIsEditMode((current) => !current)}
-          >
-            {isEditMode ? "Bearbeiten beenden" : "Layout bearbeiten"}
-          </button>
-
           <div className="focus-content">
             <div
               data-ui-movable="focus-companion"
@@ -1589,14 +1589,6 @@ function App() {
                   </button>
                 )}
 
-                <button
-                  className="reset-button"
-                  onClick={resetTimer}
-                  aria-label="Zurück zum Home-Screen"
-                  title="Zurück zum Home-Screen"
-                >
-                  ↺
-                </button>
               </div>
             </section>
           </div>
@@ -1604,17 +1596,18 @@ function App() {
           {/* Das Popup bleibt für die CSS-Ein-/Ausblendanimation im DOM. */}
           {phase === "focus" && goalReached && (
             <div
-              data-ui-movable="break-reminder"
-              style={uiPositionStyle("break-reminder")}
+              /*
+               * Die Pausenerinnerung gehört absichtlich nicht zum Layout-Editor.
+               * Sie bleibt unabhängig von gespeicherten UI-Positionen fest rechts unten.
+               */
               className={
-                (reminderVisible
+                reminderVisible
                   ? "break-reminder is-visible"
-                  : "break-reminder is-hidden") + (isEditMode ? " ui-movable-surface" : "")
+                  : "break-reminder is-hidden"
               }
               role="status"
               aria-hidden={!reminderVisible}
             >
-              {renderEditHandle("break-reminder")}
               <button
                 className="reminder-close"
                 onClick={dismissReminder}
@@ -1643,13 +1636,6 @@ function App() {
       {/* SETTINGS: Der Raum bleibt hinter dem Einstellungsfenster sichtbar. */}
       {screen === "settings" && (
         <section className={`settings-screen screen-view screen-view-settings ${isEditMode ? "is-edit-mode" : ""}`}>
-          <button
-            type="button"
-            className={`ui-edit-mode-toggle settings-edit-toggle ${isEditMode ? "is-active" : ""}`}
-            onClick={() => setIsEditMode((current) => !current)}
-          >
-            {isEditMode ? "Bearbeiten beenden" : "Layout bearbeiten"}
-          </button>
           <div
             data-ui-movable="settings-panel"
             style={uiPositionStyle("settings-panel")}
@@ -1705,6 +1691,27 @@ function App() {
                     </span>
                   </label>
                 ))}
+              </div>
+            </div>
+
+            <div className="settings-section settings-management-section">
+              <h2>Oberfläche</h2>
+              <p>Verwalte die Anordnung deiner Elemente oder setze den Timer zurück.</p>
+              <div className="settings-management-actions">
+                <button
+                  type="button"
+                  className={`secondary-button settings-action-button ${isEditMode ? "is-active" : ""}`}
+                  onClick={() => setIsEditMode((current) => !current)}
+                >
+                  {isEditMode ? "Bearbeiten beenden" : "Layout bearbeiten"}
+                </button>
+                <button
+                  type="button"
+                  className="secondary-button settings-action-button"
+                  onClick={resetTimer}
+                >
+                  Timer zurücksetzen ↺
+                </button>
               </div>
             </div>
 

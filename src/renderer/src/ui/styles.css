@@ -587,9 +587,12 @@ textarea:focus-visible {
  * Transition kann sowohl beim Ein- als auch Ausblenden ablaufen.
  */
 .break-reminder {
+  /* Feste Bildschirmposition: unabhängig vom Layout-Editor. */
   position: fixed;
   right: 32px;
   bottom: 30px;
+  left: auto;
+  top: auto;
   z-index: 10;
   width: min(390px, calc(100vw - 64px));
   display: flex;
@@ -2305,4 +2308,35 @@ textarea:focus-visible {
   .focus-timer-panel .ui-edit-drag-handle {
     transition-duration: 0.01ms;
   }
+}
+
+
+/* ---------------------------------------------------------
+   Aktionen im Einstellungsmenü
+   --------------------------------------------------------- */
+
+.settings-management-section {
+  margin-top: 28px;
+  padding-top: 22px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.settings-management-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.settings-action-button {
+  min-height: 44px;
+  padding: 11px 16px;
+}
+
+.settings-action-button.is-active {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.42);
+}
+
+.home-reset-button {
+  flex: 0 0 46px;
 }
