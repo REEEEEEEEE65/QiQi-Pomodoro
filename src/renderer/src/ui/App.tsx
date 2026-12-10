@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import "./styles.css";
 
 // Die App unterscheidet zwischen Lernzeit und zwei Pausenarten.
@@ -22,6 +22,7 @@ type TopicChapter = {
   id: string;
   title: string;
   expanded: boolean;
+  isLearningGoal?: boolean;
   topics: TopicItem[];
 };
 
@@ -196,8 +197,13 @@ function TimeInputPicker({ value, onChange }: TimeInputPickerProps) {
 
 // Eigenständiges Themenmodul: Fächer und Kapitel sind sortierbar,
 // Unterthemen können abgehakt, aber bewusst nicht per Drag-and-Drop bewegt werden.
-function TopicsPanel() {
-  const [subjects, setSubjects] = useState<TopicSubject[]>(readSavedTopics);
+function TopicsPanel({
+  subjects,
+  setSubjects,
+}: {
+  subjects: TopicSubject[];
+  setSubjects: Dispatch<SetStateAction<TopicSubject[]>>;
+}) {
   const [newSubjectName, setNewSubjectName] = useState("");
   const [chapterDrafts, setChapterDrafts] = useState<Record<string, string>>({});
   const [topicDrafts, setTopicDrafts] = useState<Record<string, string>>({});
@@ -212,12 +218,6 @@ function TopicsPanel() {
     targetId: string;
     position: "before" | "after";
   } | null>(null);
-
-  // Jede Änderung wird unmittelbar lokal gespeichert und ist nach einem
-  // Neustart weiterhin vorhanden.
-  useEffect(() => {
-    window.localStorage.setItem(TOPICS_STORAGE_KEY, JSON.stringify(subjects));
-  }, [subjects]);
 
   function addSubject() {
     const title = newSubjectName.trim();
@@ -587,6 +587,29 @@ function TopicsPanel() {
                             }
                             aria-label="Kapitelname"
                           />
+                          <button
+                            className={`topic-goal-toggle ${chapter.isLearningGoal ? "is-active" : ""}`}
+                            onClick={() =>
+                              setSubjects((current) =>
+                                current.map((entry) =>
+                                  entry.id !== subject.id
+                                    ? entry
+                                    : {
+                                        ...entry,
+                                        chapters: entry.chapters.map((item) =>
+                                          item.id === chapter.id
+                                            ? { ...item, isLearningGoal: !item.isLearningGoal }
+                                            : item
+                                        ),
+                                      }
+                                )
+                              )
+                            }
+                            aria-label={chapter.isLearningGoal ? "Lernziel entfernen" : "Als Lernziel markieren"}
+                            title={chapter.isLearningGoal ? "Lernziel entfernen" : "Als Lernziel markieren"}
+                          >
+                            <span aria-hidden="true">☆</span>
+                          </button>
                           <span className="topic-progress" aria-label={`${completedCount} von ${chapter.topics.length} Unterthemen erledigt`}>
                             {completedCount}/{chapter.topics.length}
                           </span>
@@ -670,6 +693,135 @@ function TopicsPanel() {
   );
 }
 
+
+// Gefilterte Lernzielansicht für die Fokusansicht.
+// Sie verwendet dieselben Fächer, Kapitel und Unterthemen wie der Home-Screen.
+function LearningGoalsPanel({
+  subjects,
+  setSubjects,
+}: {
+  subjects: TopicSubject[];
+  setSubjects: Dispatch<SetStateAction<TopicSubject[]>>;
+}) {
+  const [isExpanded, setIsExpanded] = useState(false);
+
+  const activeGoals = subjects
+    .map((subject) => ({
+      ...subject,
+      chapters: subject.chapters.filter(
+        (chapter) =>
+          chapter.isLearningGoal &&
+          !(
+            chapter.topics.length > 0 &&
+            chapter.topics.every((topic) => topic.completed)
+          )
+      ),
+    }))
+    .filter((subject) => subject.chapters.length > 0);
+
+  const activeChapterCount = activeGoals.reduce(
+    (total, subject) => total + subject.chapters.length,
+    0
+  );
+
+  function toggleGoalTopic(subjectId: string, chapterId: string, topicId: string) {
+    setSubjects((current) =>
+      current.map((subject) =>
+        subject.id !== subjectId
+          ? subject
+          : {
+              ...subject,
+              chapters: subject.chapters.map((chapter) =>
+                chapter.id !== chapterId
+                  ? chapter
+                  : {
+                      ...chapter,
+                      topics: chapter.topics.map((topic) =>
+                        topic.id === topicId
+                          ? { ...topic, completed: !topic.completed }
+                          : topic
+                      ),
+                    }
+              ),
+            }
+      )
+    );
+  }
+
+  return (
+    <section className={`learning-goals-dock ${isExpanded ? "is-expanded" : "is-minimized"}`}>
+      <button
+        className="learning-goals-dock-toggle"
+        onClick={() => setIsExpanded((current) => !current)}
+        aria-expanded={isExpanded}
+        aria-label={isExpanded ? "Lernzielfenster minimieren" : "Lernzielfenster öffnen"}
+      >
+        <span className={`learning-goals-chevron ${isExpanded ? "is-open" : ""}`} />
+        <span>Deine Lernziele</span>
+        <span className="learning-goals-count">{activeChapterCount} offen</span>
+      </button>
+
+      {isExpanded && (
+        <div className="learning-goals-content">
+          {activeGoals.length === 0 ? (
+            <p className="learning-goals-empty">
+              Noch keine offenen Lernziele. Markiere Kapitel auf dem Home-Screen mit dem Stern.
+            </p>
+          ) : (
+            <div className="learning-goals-list">
+              {activeGoals.map((subject) => (
+                <section className="learning-goal-subject" key={subject.id}>
+                  <div className="learning-goal-subject-heading">
+                    <span className="learning-goal-subject-dot" />
+                    <strong>{subject.title}</strong>
+                    <span>{subject.chapters.length} {subject.chapters.length === 1 ? "Kapitel" : "Kapitel"}</span>
+                  </div>
+
+                  {subject.chapters.map((chapter) => {
+                    const completedCount = chapter.topics.filter((topic) => topic.completed).length;
+                    return (
+                      <article className="learning-goal-chapter" key={chapter.id}>
+                        <div className="learning-goal-chapter-heading">
+                          <strong>{chapter.title}</strong>
+                          <span>{completedCount}/{chapter.topics.length}</span>
+                        </div>
+
+                        {chapter.topics.length === 0 ? (
+                          <p className="learning-goal-no-topics">
+                            Für dieses Kapitel wurden noch keine Unterthemen angelegt.
+                          </p>
+                        ) : (
+                          <div className="learning-goal-topic-list">
+                            {chapter.topics.map((topic) => (
+                              <label className="learning-goal-topic" key={topic.id}>
+                                <input
+                                  type="checkbox"
+                                  checked={topic.completed}
+                                  onChange={() =>
+                                    toggleGoalTopic(subject.id, chapter.id, topic.id)
+                                  }
+                                />
+                                <span className="learning-goal-topic-check" />
+                                <span className={topic.completed ? "is-completed" : ""}>
+                                  {topic.title}
+                                </span>
+                              </label>
+                            ))}
+                          </div>
+                        )}
+                      </article>
+                    );
+                  })}
+                </section>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function App() {
   // ---------------------------------------------------------
   // Ansichts- und Timerzustand
@@ -677,6 +829,12 @@ function App() {
 
   const [screen, setScreen] = useState<Screen>("home");
   const [previousScreen, setPreviousScreen] = useState<Screen>("home");
+  const [subjects, setSubjects] = useState<TopicSubject[]>(readSavedTopics);
+
+  // Themengebiete und Lernziel-Markierungen bleiben lokal erhalten.
+  useEffect(() => {
+    window.localStorage.setItem(TOPICS_STORAGE_KEY, JSON.stringify(subjects));
+  }, [subjects]);
 
   const [phase, setPhase] = useState<Phase>("focus");
   const [durations, setDurations] =
@@ -1007,7 +1165,7 @@ function App() {
                 </p>
               </div>
 
-              <TopicsPanel />
+              <TopicsPanel subjects={subjects} setSubjects={setSubjects} />
 
               <section className="companion-panel glass-panel">
                 <div className="companion-avatar">♡</div>
@@ -1106,9 +1264,6 @@ function App() {
             </div>
           </section>
 
-          <footer className="bottom-bar">
-            <span>Ein Schritt nach dem anderen ♡</span>
-          </footer>
         </section>
       )}
 
@@ -1225,6 +1380,8 @@ function App() {
               </div>
             </div>
           )}
+
+          <LearningGoalsPanel subjects={subjects} setSubjects={setSubjects} />
         </section>
       )}
 
