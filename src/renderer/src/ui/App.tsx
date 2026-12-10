@@ -440,7 +440,7 @@ function App() {
 
       {/* HOME-SCREEN */}
       {screen === "home" && (
-        <>
+        <section className="screen-view screen-view-home">
           <header className="top-bar">
             <div className="room-label">
               <span className="status-dot" />
@@ -619,12 +619,12 @@ function App() {
           <footer className="bottom-bar">
             <span>Ein Schritt nach dem anderen ♡</span>
           </footer>
-        </>
+        </section>
       )}
 
       {/* FOKUSANSICHT: Die spätere Auto-Ausblendung wird separat ergänzt. */}
       {screen === "focus" && (
-        <section className="focus-screen">
+        <section className="focus-screen screen-view screen-view-focus">
           {/* Home beendet die aktuelle Lernphase sofort und kehrt zur Startansicht zurück. */}
           <button
             className="icon-button focus-home-button"
@@ -740,7 +740,7 @@ function App() {
 
       {/* SETTINGS: Der Raum bleibt hinter dem Einstellungsfenster sichtbar. */}
       {screen === "settings" && (
-        <section className="settings-screen">
+        <section className="settings-screen screen-view screen-view-settings">
           <div className="settings-panel glass-panel">
             <div className="settings-heading">
               <div>
