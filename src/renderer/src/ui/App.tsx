@@ -1,4 +1,4 @@
-import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type Dispatch, type PointerEvent as ReactPointerEvent, type SetStateAction } from "react";
 import "./styles.css";
 
 // Die App unterscheidet zwischen Lernzeit und zwei Pausenarten.
@@ -34,6 +34,39 @@ type TopicSubject = {
 };
 
 const TOPICS_STORAGE_KEY = "qiqi-pomodoro.topics.v1";
+const UI_POSITIONS_STORAGE_KEY = "qiqi-pomodoro.ui-positions.v1";
+const UI_AUTO_HIDE_DELAY_MS = 5000;
+
+type UiPosition = { x: number; y: number };
+type UiPositions = Record<string, UiPosition>;
+
+// Liest gespeicherte Verschiebungen defensiv ein. Ungültige Werte werden ignoriert.
+function readSavedUiPositions(): UiPositions {
+  try {
+    const raw = window.localStorage.getItem(UI_POSITIONS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+
+    const result: UiPositions = {};
+    for (const [id, value] of Object.entries(parsed)) {
+      if (
+        value &&
+        typeof value === "object" &&
+        Number.isFinite((value as UiPosition).x) &&
+        Number.isFinite((value as UiPosition).y)
+      ) {
+        result[id] = {
+          x: (value as UiPosition).x,
+          y: (value as UiPosition).y,
+        };
+      }
+    }
+    return result;
+  } catch {
+    return {};
+  }
+}
 
 function createId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
@@ -903,6 +936,129 @@ function App() {
   const [previousScreen, setPreviousScreen] = useState<Screen>("home");
   const [subjects, setSubjects] = useState<TopicSubject[]>(readSavedTopics);
 
+  // UI-Verschiebungen werden unabhängig vom Home-Screen gespeichert.
+  const [uiPositions, setUiPositions] = useState<UiPositions>(readSavedUiPositions);
+  const [isEditMode, setIsEditMode] = useState(false);
+  const [isFocusUiHidden, setIsFocusUiHidden] = useState(false);
+  const dragState = useRef<{
+    id: string;
+    pointerId: number;
+    startX: number;
+    startY: number;
+    originX: number;
+    originY: number;
+  } | null>(null);
+
+  // Jede bestätigte Verschiebung bleibt auch nach einem Neustart erhalten.
+  useEffect(() => {
+    window.localStorage.setItem(UI_POSITIONS_STORAGE_KEY, JSON.stringify(uiPositions));
+  }, [uiPositions]);
+
+  // Nach fünf Sekunden ohne Mausbewegung bleibt in der Fokusansicht nur die Zeit.
+  useEffect(() => {
+    if (screen !== "focus" || isEditMode) {
+      setIsFocusUiHidden(false);
+      return;
+    }
+
+    let hideTimer = window.setTimeout(
+      () => setIsFocusUiHidden(true),
+      UI_AUTO_HIDE_DELAY_MS
+    );
+
+    const showAndRestartTimer = () => {
+      setIsFocusUiHidden(false);
+      window.clearTimeout(hideTimer);
+      hideTimer = window.setTimeout(
+        () => setIsFocusUiHidden(true),
+        UI_AUTO_HIDE_DELAY_MS
+      );
+    };
+
+    window.addEventListener("mousemove", showAndRestartTimer);
+    window.addEventListener("keydown", showAndRestartTimer);
+    return () => {
+      window.clearTimeout(hideTimer);
+      window.removeEventListener("mousemove", showAndRestartTimer);
+      window.removeEventListener("keydown", showAndRestartTimer);
+    };
+  }, [screen, isEditMode]);
+
+  // Ein globaler Pointer-Handler bewegt ausschließlich Elemente mit Drag-Griff.
+  // Die Home-Ansicht erhält absichtlich keine solchen Griffe oder Datenattribute.
+  useEffect(() => {
+    function handlePointerMove(event: PointerEvent) {
+      const drag = dragState.current;
+      if (!drag || event.pointerId !== drag.pointerId) return;
+      const nextX = drag.originX + event.clientX - drag.startX;
+      const nextY = drag.originY + event.clientY - drag.startY;
+      setUiPositions((current) => ({
+        ...current,
+        [drag.id]: { x: nextX, y: nextY },
+      }));
+    }
+
+    function stopDragging() {
+      dragState.current = null;
+      document.body.classList.remove("ui-is-dragging");
+    }
+
+    window.addEventListener("pointermove", handlePointerMove);
+    window.addEventListener("pointerup", stopDragging);
+    window.addEventListener("pointercancel", stopDragging);
+    return () => {
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", stopDragging);
+      window.removeEventListener("pointercancel", stopDragging);
+      document.body.classList.remove("ui-is-dragging");
+    };
+  }, []);
+
+  function beginUiDrag(
+    event: ReactPointerEvent<HTMLElement>,
+    id: string
+  ) {
+    if (!isEditMode) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const current = uiPositions[id] ?? { x: 0, y: 0 };
+    dragState.current = {
+      id,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      originX: current.x,
+      originY: current.y,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    document.body.classList.add("ui-is-dragging");
+  }
+
+  function uiPositionStyle(id: string): CSSProperties {
+    const position = uiPositions[id] ?? { x: 0, y: 0 };
+    return { transform: `translate(${position.x}px, ${position.y}px)` };
+  }
+
+  function renderEditHandle(id: string) {
+    return isEditMode ? (
+      <span
+        className="ui-edit-drag-handle"
+        onPointerDown={(event) => beginUiDrag(event, id)}
+        onClick={(event) => {
+          // Der Ziehgriff darf bei verschachtelten Icon-Buttons keine Aktion auslösen.
+          event.preventDefault();
+          event.stopPropagation();
+        }}
+        role="button"
+        tabIndex={0}
+        aria-label="Element verschieben"
+        title="Zum Verschieben ziehen"
+      >
+        ⠿
+      </span>
+    ) : null;
+  }
+
   // Themengebiete und Lernziel-Markierungen bleiben lokal erhalten.
   useEffect(() => {
     window.localStorage.setItem(TOPICS_STORAGE_KEY, JSON.stringify(subjects));
@@ -1341,29 +1497,48 @@ function App() {
 
       {/* FOKUSANSICHT: Die spätere Auto-Ausblendung wird separat ergänzt. */}
       {screen === "focus" && (
-        <section className="focus-screen screen-view screen-view-focus">
+        <section className={`focus-screen screen-view screen-view-focus ${isFocusUiHidden ? "is-ui-hidden" : ""} ${isEditMode ? "is-edit-mode" : ""}`}>
           {/* Home beendet die aktuelle Lernphase sofort und kehrt zur Startansicht zurück. */}
           <button
+            data-ui-movable="focus-home"
+            style={uiPositionStyle("focus-home")}
             className="icon-button focus-home-button"
             onClick={() => setScreen("home")}
             aria-label="Home-Screen öffnen"
             title="Home"
           >
             ⌂
+            {renderEditHandle("focus-home")}
           </button>
 
           {/* Die Einstellungen bleiben wie bisher oben rechts erreichbar. */}
           <button
+            data-ui-movable="focus-settings"
+            style={uiPositionStyle("focus-settings")}
             className="icon-button focus-settings-button"
             onClick={openSettings}
             aria-label="Einstellungen öffnen"
             title="Einstellungen"
           >
             ⚙
+            {renderEditHandle("focus-settings")}
+          </button>
+
+          <button
+            type="button"
+            className={`ui-edit-mode-toggle ${isEditMode ? "is-active" : ""}`}
+            onClick={() => setIsEditMode((current) => !current)}
+          >
+            {isEditMode ? "Bearbeiten beenden" : "Layout bearbeiten"}
           </button>
 
           <div className="focus-content">
-            <div className="focus-companion">
+            <div
+              data-ui-movable="focus-companion"
+              style={uiPositionStyle("focus-companion")}
+              className="focus-companion ui-movable-surface"
+            >
+              {renderEditHandle("focus-companion")}
               <div className="focus-avatar">♡</div>
               <span className="companion-name">QiQi</span>
               <span className="companion-message">
@@ -1375,7 +1550,12 @@ function App() {
               </span>
             </div>
 
-            <section className="timer-panel focus-timer-panel glass-panel">
+            <section
+              data-ui-movable="focus-timer"
+              style={uiPositionStyle("focus-timer")}
+              className="timer-panel focus-timer-panel glass-panel ui-movable-surface"
+            >
+              {renderEditHandle("focus-timer")}
               <div className="timer-heading">
                 <span className="eyebrow">DEINE ZEIT</span>
                 <span className="phase-label">{PHASE_LABELS[phase]}</span>
@@ -1424,14 +1604,17 @@ function App() {
           {/* Das Popup bleibt für die CSS-Ein-/Ausblendanimation im DOM. */}
           {phase === "focus" && goalReached && (
             <div
+              data-ui-movable="break-reminder"
+              style={uiPositionStyle("break-reminder")}
               className={
-                reminderVisible
+                (reminderVisible
                   ? "break-reminder is-visible"
-                  : "break-reminder is-hidden"
+                  : "break-reminder is-hidden") + (isEditMode ? " ui-movable-surface" : "")
               }
               role="status"
               aria-hidden={!reminderVisible}
             >
+              {renderEditHandle("break-reminder")}
               <button
                 className="reminder-close"
                 onClick={dismissReminder}
@@ -1459,8 +1642,20 @@ function App() {
 
       {/* SETTINGS: Der Raum bleibt hinter dem Einstellungsfenster sichtbar. */}
       {screen === "settings" && (
-        <section className="settings-screen screen-view screen-view-settings">
-          <div className="settings-panel glass-panel">
+        <section className={`settings-screen screen-view screen-view-settings ${isEditMode ? "is-edit-mode" : ""}`}>
+          <button
+            type="button"
+            className={`ui-edit-mode-toggle settings-edit-toggle ${isEditMode ? "is-active" : ""}`}
+            onClick={() => setIsEditMode((current) => !current)}
+          >
+            {isEditMode ? "Bearbeiten beenden" : "Layout bearbeiten"}
+          </button>
+          <div
+            data-ui-movable="settings-panel"
+            style={uiPositionStyle("settings-panel")}
+            className="settings-panel glass-panel ui-movable-surface"
+          >
+            {renderEditHandle("settings-panel")}
             <div className="settings-heading">
               <div>
                 <span className="eyebrow">QI QI POMODORO</span>
