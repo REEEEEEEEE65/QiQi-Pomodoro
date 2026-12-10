@@ -1,5 +1,4 @@
-
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import "./styles.css";
 
 // Die App unterscheidet zwischen Lernzeit und zwei Pausenarten.
@@ -27,6 +26,11 @@ const PHASE_LABELS: Record<Phase, string> = {
 // bevor eine Mausbewegung die Erinnerung erneut anzeigen darf.
 const REMINDER_COOLDOWN_MS = 3000;
 
+// Der Wheel Picker zeigt fünf Zeilen. Die mittlere Zeile ist ausgewählt.
+const WHEEL_ITEM_HEIGHT = 36;
+const HOUR_VALUES = [0, 1, 2, 3, 4];
+const MINUTE_VALUES = Array.from({ length: 60 }, (_, index) => index);
+
 // Wandelt Sekunden in das Format MM:SS um.
 function formatTime(totalSeconds: number): string {
   const safeSeconds = Math.max(0, totalSeconds);
@@ -39,15 +43,189 @@ function formatTime(totalSeconds: number): string {
   )}`;
 }
 
-// Verhindert unrealistische oder ungültige Timerwerte.
-function normalizeMinutes(value: string): number {
-  const parsedValue = Number(value);
-
-  if (!Number.isFinite(parsedValue)) {
+// Begrenzt eine Dauer auf den unterstützten Bereich von 1 bis 240 Minuten.
+function normalizeMinutes(value: number): number {
+  if (!Number.isFinite(value)) {
     return 1;
   }
 
-  return Math.min(240, Math.max(1, Math.floor(parsedValue)));
+  return Math.min(240, Math.max(1, Math.round(value)));
+}
+
+// Wandelt die interne Minutenzahl in Stunden und Minuten für die Räder um.
+function splitDuration(totalMinutes: number) {
+  return {
+    hours: Math.floor(totalMinutes / 60),
+    minutes: totalMinutes % 60,
+  };
+}
+
+// Eine einzelne scrollbare Spalte des Zeitwählers.
+type TimeWheelColumnProps = {
+  label: string;
+  values: number[];
+  value: number;
+  suffix: string;
+  onChange: (value: number) => void;
+};
+
+function TimeWheelColumn({
+  label,
+  values,
+  value,
+  suffix,
+  onChange,
+}: TimeWheelColumnProps) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const lastReportedValueRef = useRef(value);
+
+  // Beim ersten Rendern wird der gespeicherte Wert mittig positioniert.
+  // Spätere Änderungen von außen (z. B. durch die Stunden-Spalte) werden
+  // ebenfalls übernommen. Eigene Scrollbewegungen werden nicht blockiert.
+  useEffect(() => {
+    const element = scrollRef.current;
+    if (!element) return;
+
+    if (lastReportedValueRef.current !== value) {
+      const selectedIndex = values.indexOf(value);
+      if (selectedIndex >= 0) {
+        element.scrollTop = selectedIndex * WHEEL_ITEM_HEIGHT;
+      }
+      lastReportedValueRef.current = value;
+      return;
+    }
+
+    // Beim ersten Anzeigen steht der ausgewählte Eintrag bereits in der Mitte.
+    const selectedIndex = values.indexOf(value);
+    if (selectedIndex >= 0 && element.scrollTop === 0) {
+      element.scrollTop = selectedIndex * WHEEL_ITEM_HEIGHT;
+    }
+  }, [value, values]);
+
+  function handleScroll() {
+    const element = scrollRef.current;
+    if (!element) return;
+
+    // Die Scrollposition wird auf die nächstgelegene Zeile gerundet.
+    const selectedIndex = Math.round(
+      element.scrollTop / WHEEL_ITEM_HEIGHT
+    );
+    const nextValue = values[
+      Math.min(values.length - 1, Math.max(0, selectedIndex))
+    ];
+
+    if (nextValue !== undefined && nextValue !== value) {
+      // Merken, dass die Änderung aus der eigenen Scrollbewegung stammt.
+      // So setzt der Effekt die Scrollposition nicht bei jedem Tick zurück.
+      lastReportedValueRef.current = nextValue;
+      onChange(nextValue);
+    }
+  }
+
+  return (
+    <div className="time-wheel-column">
+      <span className="time-wheel-label">{label}</span>
+
+      <div className="time-wheel-frame">
+        <div className="time-wheel-selection" aria-hidden="true" />
+
+        <div
+          ref={scrollRef}
+          className="time-wheel-scroll"
+          onScroll={handleScroll}
+          role="listbox"
+          aria-label={label}
+          aria-activedescendant={`${label}-${value}`}
+          tabIndex={0}
+        >
+          {/* Zwei Leerzeilen sorgen dafür, dass auch Randwerte mittig stehen. */}
+          <div className="time-wheel-spacer" aria-hidden="true" />
+
+          {values.map((item) => (
+            <button
+              key={item}
+              id={`${label}-${item}`}
+              type="button"
+              role="option"
+              aria-selected={item === value}
+              className={
+                item === value
+                  ? "time-wheel-item selected"
+                  : "time-wheel-item"
+              }
+              onClick={() => {
+                lastReportedValueRef.current = item;
+                onChange(item);
+                const element = scrollRef.current;
+                const index = values.indexOf(item);
+                if (element && index >= 0) {
+                  element.scrollTo({
+                    top: index * WHEEL_ITEM_HEIGHT,
+                    behavior: "smooth",
+                  });
+                }
+              }}
+            >
+              <span>{item}</span>
+              <span className="time-wheel-suffix">{suffix}</span>
+            </button>
+          ))}
+
+          <div className="time-wheel-spacer" aria-hidden="true" />
+        </div>
+
+        <div className="time-wheel-fade time-wheel-fade-top" aria-hidden="true" />
+        <div className="time-wheel-fade time-wheel-fade-bottom" aria-hidden="true" />
+      </div>
+    </div>
+  );
+}
+
+// Zusammengesetzter Apple-artiger Zeitwähler für Stunden und Minuten.
+type TimeWheelPickerProps = {
+  value: number;
+  onChange: (minutes: number) => void;
+};
+
+function TimeWheelPicker({ value, onChange }: TimeWheelPickerProps) {
+  const { hours, minutes } = splitDuration(value);
+
+  function updateHours(nextHours: number) {
+    onChange(normalizeMinutes(nextHours * 60 + minutes));
+  }
+
+  function updateMinutes(nextMinutes: number) {
+    onChange(normalizeMinutes(hours * 60 + nextMinutes));
+  }
+
+  return (
+    <div className="time-picker">
+      <div className="time-picker-heading">
+        <span className="field-label">Dauer einstellen</span>
+        <span className="time-picker-current">
+          {hours} Std. {String(minutes).padStart(2, "0")} Min.
+        </span>
+      </div>
+
+      <div className="time-wheel-group">
+        <TimeWheelColumn
+          label="Stunden"
+          values={HOUR_VALUES}
+          value={hours}
+          suffix="hours"
+          onChange={updateHours}
+        />
+
+        <TimeWheelColumn
+          label="Minuten"
+          values={MINUTE_VALUES}
+          value={minutes}
+          suffix="min"
+          onChange={updateMinutes}
+        />
+      </div>
+    </div>
+  );
 }
 
 function App() {
@@ -89,26 +267,14 @@ function App() {
   // als abgeschlossene Lerneinheit gezählt wird.
   const [goalReached, setGoalReached] = useState(false);
 
-  // reminderVisible steuert die sichtbare Darstellung.
   // Das Element bleibt nach dem ersten Erscheinen im DOM,
   // damit auch das Ausblenden weich animiert werden kann.
   const [reminderVisible, setReminderVisible] = useState(false);
-
-  // reminderDismissed merkt sich, dass der Nutzer den Hinweis
-  // bewusst geschlossen hat.
   const [reminderDismissed, setReminderDismissed] = useState(false);
-
-  // Erst nach Ablauf dieser Sperrzeit darf eine Mausbewegung
-  // die geschlossene Erinnerung wieder einblenden.
   const [reminderCooldownFinished, setReminderCooldownFinished] =
     useState(false);
 
   const focusDurationSeconds = durations.focus * 60;
-  const breakDurationSeconds = durations[phase] * 60;
-
-  // Der Timer zeigt je nach Phase eine andere Zeit an.
-  const displayedSeconds =
-    phase === "focus" ? focusElapsed : breakRemaining;
 
   // ---------------------------------------------------------
   // Timer-Intervall
@@ -142,21 +308,14 @@ function App() {
     }
 
     if (focusElapsed >= focusDurationSeconds) {
-      // Das Lernziel wird pro Fokusphase nur einmal registriert.
       setGoalReached(true);
       setCompletedSessions((current) => current + 1);
 
-      // Die Erinnerung wird beim ersten Erreichen eingeblendet.
       setReminderVisible(true);
       setReminderDismissed(false);
       setReminderCooldownFinished(false);
     }
-  }, [
-    focusElapsed,
-    focusDurationSeconds,
-    phase,
-    goalReached,
-  ]);
+  }, [focusElapsed, focusDurationSeconds, phase, goalReached]);
 
   // ---------------------------------------------------------
   // Sperrzeit nach dem Schließen der Erinnerung
@@ -171,14 +330,10 @@ function App() {
       return;
     }
 
-    // Der Timer startet erst nach dem Schließen des Popups.
-    // Während dieser drei Sekunden werden Mausbewegungen ignoriert.
     const cooldownTimer = window.setTimeout(() => {
       setReminderCooldownFinished(true);
     }, REMINDER_COOLDOWN_MS);
 
-    // Wird die Fokusphase vorher beendet, wird die Sperrzeit
-    // abgebrochen und kein veralteter Zustand mehr gesetzt.
     return () => window.clearTimeout(cooldownTimer);
   }, [phase, goalReached, reminderDismissed]);
 
@@ -197,8 +352,6 @@ function App() {
     }
 
     function handleMouseMove() {
-      // Eine Mausbewegung nach Ablauf der Sperrzeit zeigt
-      // die Erinnerung wieder an.
       setReminderVisible(true);
       setReminderDismissed(false);
       setReminderCooldownFinished(false);
@@ -240,23 +393,26 @@ function App() {
   // Timersteuerung
   // ---------------------------------------------------------
 
-  function updateDuration(nextPhase: Phase, value: string) {
-    const minutes = normalizeMinutes(value);
+  function updateDuration(nextPhase: Phase, minutes: number) {
+    const normalizedMinutes = normalizeMinutes(minutes);
 
     setDurations((current) => ({
       ...current,
-      [nextPhase]: minutes,
+      [nextPhase]: normalizedMinutes,
     }));
 
-    // Wenn gerade eine Pause ausgewählt ist, wird auch deren
-    // angezeigte Restzeit an die neue Dauer angepasst.
-    if (phase === nextPhase && nextPhase !== "focus" && !isRunning) {
-      setBreakRemaining(minutes * 60);
+    // Bei einer ausgewählten, pausierten Pause wird auch die Restzeit
+    // an die neu gewählte Dauer angepasst.
+    if (
+      phase === nextPhase &&
+      nextPhase !== "focus" &&
+      !isRunning
+    ) {
+      setBreakRemaining(normalizedMinutes * 60);
     }
   }
 
   function selectPhase(nextPhase: Phase) {
-    // Die Phasenauswahl ist nur auf dem Home-Screen möglich.
     setIsRunning(false);
     setPhase(nextPhase);
 
@@ -301,7 +457,6 @@ function App() {
     setPhase(nextBreak);
     setBreakRemaining(durations[nextBreak] * 60);
 
-    // Beim Start der Pause wird die Erinnerung vollständig beendet.
     setReminderVisible(false);
     setReminderDismissed(false);
     setReminderCooldownFinished(false);
@@ -335,40 +490,9 @@ function App() {
   }
 
   function dismissReminder() {
-    // Das Popup wird ausgeblendet, bleibt aber im DOM.
-    // Dadurch kann die CSS-Transition vollständig ablaufen.
     setReminderVisible(false);
     setReminderDismissed(true);
-
-    // Die Sperrzeit beginnt erst durch diesen Klick.
     setReminderCooldownFinished(false);
-  }
-
-  // ---------------------------------------------------------
-  // Gemeinsame Timerdarstellung
-  // ---------------------------------------------------------
-
-  function renderTimer() {
-    return (
-      <>
-        <div className="timer-heading">
-          <span className="eyebrow">DEINE ZEIT</span>
-          <span className="phase-label">{PHASE_LABELS[phase]}</span>
-        </div>
-
-        <div className="timer-display" aria-live="off">
-          {formatTime(displayedSeconds)}
-        </div>
-
-        <div className="timer-caption">
-          {phase === "focus"
-            ? goalReached
-              ? "Dein Lernziel ist erreicht. Du kannst weiterlernen."
-              : "Jeder kleine Schritt zählt."
-            : "Gönn dir einen Moment zum Durchatmen."}
-        </div>
-      </>
-    );
   }
 
   // ---------------------------------------------------------
@@ -406,7 +530,7 @@ function App() {
             <div className="left-column">
               <div className="welcome-text">
                 <span className="eyebrow">SCHÖN, DASS DU DA BIST</span>
-                <h1>Auf geht's!</h1>
+                <h1>Auf geht&apos;s!</h1>
                 <p>
                   Mach es dir gemütlich und konzentriere dich auf das,
                   was du heute erreichen möchtest.
@@ -486,22 +610,10 @@ function App() {
                   )}
                 </div>
 
-                <div className="duration-editor">
-                  <label htmlFor="home-duration">
-                    Dauer in Minuten
-                  </label>
-                  <input
-                    id="home-duration"
-                    type="number"
-                    min="1"
-                    max="240"
-                    value={durations[phase]}
-                    onChange={(event) =>
-                      updateDuration(phase, event.target.value)
-                    }
-                    disabled={isRunning}
-                  />
-                </div>
+                <TimeWheelPicker
+                  value={durations[phase]}
+                  onChange={(minutes) => updateDuration(phase, minutes)}
+                />
 
                 <div className="timer-display" aria-live="off">
                   {phase === "focus"
@@ -556,7 +668,7 @@ function App() {
         </>
       )}
 
-      {/* FOKUSANSICHT: Nur Timer, QiQi und wenige Bedienelemente. */}
+      {/* FOKUSANSICHT: Die spätere Auto-Ausblendung wird separat ergänzt. */}
       {screen === "focus" && (
         <section className="focus-screen">
           <button
@@ -582,7 +694,24 @@ function App() {
             </div>
 
             <section className="timer-panel focus-timer-panel glass-panel">
-              {renderTimer()}
+              <div className="timer-heading">
+                <span className="eyebrow">DEINE ZEIT</span>
+                <span className="phase-label">{PHASE_LABELS[phase]}</span>
+              </div>
+
+              <div className="timer-display" aria-live="off">
+                {formatTime(
+                  phase === "focus" ? focusElapsed : breakRemaining
+                )}
+              </div>
+
+              <div className="timer-caption">
+                {phase === "focus"
+                  ? goalReached
+                    ? "Dein Lernziel ist erreicht. Du kannst weiterlernen."
+                    : "Jeder kleine Schritt zählt."
+                  : "Gönn dir einen Moment zum Durchatmen."}
+              </div>
 
               <div className="timer-controls">
                 <button className="start-button" onClick={toggleTimer}>
@@ -610,8 +739,7 @@ function App() {
             </section>
           </div>
 
-          {/* Die Erinnerung bleibt im DOM, damit das Ausblenden
-              nicht durch ein sofortiges Entfernen unterbrochen wird. */}
+          {/* Das Popup bleibt für die CSS-Ein-/Ausblendanimation im DOM. */}
           {phase === "focus" && goalReached && (
             <div
               className={
@@ -672,53 +800,23 @@ function App() {
               </p>
 
               <div className="settings-duration-list">
-                <label className="settings-duration-row">
-                  <span>Fokuszeit</span>
-                  <span className="settings-number">
-                    <input
-                      type="number"
-                      min="1"
-                      max="240"
-                      value={durations.focus}
-                      onChange={(event) =>
-                        updateDuration("focus", event.target.value)
+                {(
+                  [
+                    ["focus", "Fokuszeit"],
+                    ["shortBreak", "Kurze Pause"],
+                    ["longBreak", "Lange Pause"],
+                  ] as [Phase, string][]
+                ).map(([durationPhase, label]) => (
+                  <div className="settings-duration-card" key={durationPhase}>
+                    <span className="settings-duration-title">{label}</span>
+                    <TimeWheelPicker
+                      value={durations[durationPhase]}
+                      onChange={(minutes) =>
+                        updateDuration(durationPhase, minutes)
                       }
                     />
-                    Min.
-                  </span>
-                </label>
-
-                <label className="settings-duration-row">
-                  <span>Kurze Pause</span>
-                  <span className="settings-number">
-                    <input
-                      type="number"
-                      min="1"
-                      max="240"
-                      value={durations.shortBreak}
-                      onChange={(event) =>
-                        updateDuration("shortBreak", event.target.value)
-                      }
-                    />
-                    Min.
-                  </span>
-                </label>
-
-                <label className="settings-duration-row">
-                  <span>Lange Pause</span>
-                  <span className="settings-number">
-                    <input
-                      type="number"
-                      min="1"
-                      max="240"
-                      value={durations.longBreak}
-                      onChange={(event) =>
-                        updateDuration("longBreak", event.target.value)
-                      }
-                    />
-                    Min.
-                  </span>
-                </label>
+                  </div>
+                ))}
               </div>
             </div>
 
