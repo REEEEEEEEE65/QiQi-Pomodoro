@@ -807,15 +807,24 @@ function App() {
                     ["longBreak", "Lange Pause"],
                   ] as [Phase, string][]
                 ).map(([durationPhase, label]) => (
-                  <div className="settings-duration-card" key={durationPhase}>
-                    <span className="settings-duration-title">{label}</span>
-                    <TimeWheelPicker
-                      value={durations[durationPhase]}
-                      onChange={(minutes) =>
-                        updateDuration(durationPhase, minutes)
-                      }
-                    />
-                  </div>
+                  <label className="settings-duration-row" key={durationPhase}>
+                    <span>{label}</span>
+                    <span className="settings-number">
+                      <input
+                        type="number"
+                        min="1"
+                        max="240"
+                        value={durations[durationPhase]}
+                        onChange={(event) =>
+                          updateDuration(
+                            durationPhase,
+                            Number(event.target.value)
+                          )
+                        }
+                      />
+                      Min.
+                    </span>
+                  </label>
                 ))}
               </div>
             </div>

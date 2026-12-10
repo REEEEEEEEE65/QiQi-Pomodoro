@@ -908,7 +908,9 @@ textarea:focus-visible {
   height: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scroll-snap-type: y mandatory;
+  scroll-snap-type: none;
+  scroll-behavior: auto;
+  touch-action: pan-y;
   scrollbar-width: none;
   outline: none;
 }
@@ -938,7 +940,7 @@ textarea:focus-visible {
   cursor: pointer;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-  scroll-snap-align: start;
+  scroll-snap-align: none;
   transition: color 0.15s ease, font-size 0.15s ease;
 }
 
@@ -983,38 +985,6 @@ textarea:focus-visible {
     rgba(34, 34, 43, 0.58),
     rgba(34, 34, 43, 0)
   );
-}
-
-/* Mehrere Zeitwähler in den Einstellungen erhalten eigene Karten. */
-.settings-duration-list {
-  gap: 16px;
-}
-
-.settings-duration-card {
-  padding: 14px 12px 10px;
-  border: 1px solid rgba(255, 255, 255, 0.13);
-  border-radius: 13px;
-  background: rgba(255, 255, 255, 0.045);
-}
-
-.settings-duration-title {
-  display: block;
-  margin-bottom: 5px;
-  color: rgba(255, 255, 255, 0.86);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.settings-duration-card .time-picker {
-  margin: 8px auto 0;
-}
-
-.settings-duration-card .time-picker-heading {
-  display: none;
-}
-
-.settings-duration-card .time-wheel-group {
-  width: min(100%, 260px);
 }
 
 @media (max-width: 600px) {
