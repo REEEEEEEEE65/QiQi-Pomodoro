@@ -2,12 +2,19 @@
 import { useEffect, useState } from "react";
 import "./styles.css";
 
+// Die App unterscheidet zwischen Lernzeit und zwei Pausenarten.
 type Phase = "focus" | "shortBreak" | "longBreak";
 
-const DURATIONS: Record<Phase, number> = {
-  focus: 25 * 60,
-  shortBreak: 5 * 60,
-  longBreak: 15 * 60,
+// Die Ansichten werden unabhängig vom Timerzustand verwaltet.
+type Screen = "home" | "focus" | "settings";
+
+// Alle Zeitangaben werden intern in Minuten gespeichert.
+type Durations = Record<Phase, number>;
+
+const DEFAULT_DURATIONS: Durations = {
+  focus: 25,
+  shortBreak: 5,
+  longBreak: 15,
 };
 
 const PHASE_LABELS: Record<Phase, string> = {
@@ -16,250 +23,660 @@ const PHASE_LABELS: Record<Phase, string> = {
   longBreak: "Lange Pause",
 };
 
-function formatTime(seconds: number): string {
-  const minutes = Math.floor(seconds / 60);
-  const remainingSeconds = seconds % 60;
+// Wandelt Sekunden in das Format MM:SS um.
+function formatTime(totalSeconds: number): string {
+  const safeSeconds = Math.max(0, totalSeconds);
+  const minutes = Math.floor(safeSeconds / 60);
+  const seconds = safeSeconds % 60;
 
-  return `${String(minutes).padStart(2, "0")}:${String(
-    remainingSeconds
-  ).padStart(2, "0")}`;
+  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(
+    2,
+    "0"
+  )}`;
+}
+
+// Verhindert unrealistische oder ungültige Timerwerte.
+function normalizeMinutes(value: string): number {
+  const parsedValue = Number(value);
+
+  if (!Number.isFinite(parsedValue)) {
+    return 1;
+  }
+
+  return Math.min(240, Math.max(1, Math.floor(parsedValue)));
 }
 
 function App() {
+  // ---------------------------------------------------------
+  // Ansichts- und Timerzustand
+  // ---------------------------------------------------------
+
+  const [screen, setScreen] = useState<Screen>("home");
+  const [previousScreen, setPreviousScreen] = useState<Screen>("home");
+
   const [phase, setPhase] = useState<Phase>("focus");
-  const [remaining, setRemaining] = useState(DURATIONS.focus);
+  const [durations, setDurations] =
+    useState<Durations>(DEFAULT_DURATIONS);
+
   const [isRunning, setIsRunning] = useState(false);
+
+  // Die Lernzeit zählt aufwärts.
+  const [focusElapsed, setFocusElapsed] = useState(0);
+
+  // Die Pausenzeit zählt ab der eingestellten Dauer herunter.
+  const [breakRemaining, setBreakRemaining] = useState(
+    DEFAULT_DURATIONS.shortBreak * 60
+  );
+
   const [completedSessions, setCompletedSessions] = useState(0);
+
+  // ---------------------------------------------------------
+  // Lernziel und QiQi-Platzhalter
+  // ---------------------------------------------------------
+
   const [goal, setGoal] = useState("Mein nächstes Lernziel");
   const [goalDetails, setGoalDetails] = useState("");
 
-  const duration = DURATIONS[phase];
-  const progress = ((duration - remaining) / duration) * 100;
+  // ---------------------------------------------------------
+  // Einmaliger Hinweis beim Erreichen der Lernzeit
+  // ---------------------------------------------------------
+
+  const [goalReached, setGoalReached] = useState(false);
+  const [reminderVisible, setReminderVisible] = useState(false);
+  const [reminderDismissed, setReminderDismissed] = useState(false);
+
+  const focusDurationSeconds = durations.focus * 60;
+  const breakDurationSeconds = durations[phase] * 60;
+
+  // Der Timer zeigt je nach Phase eine andere Zeit an.
+  const displayedSeconds =
+    phase === "focus" ? focusElapsed : breakRemaining;
+
+  // Die Fortschrittsanzeige bleibt bei der Lernzeit nach Erreichen
+  // des Ziels bei 100 Prozent. Die Pausenanzeige zählt herunter.
+  const progress =
+    phase === "focus"
+      ? Math.min(100, (focusElapsed / focusDurationSeconds) * 100)
+      : Math.max(
+          0,
+          Math.min(100, (breakRemaining / breakDurationSeconds) * 100)
+        );
+
+  // ---------------------------------------------------------
+  // Timer-Intervall
+  // ---------------------------------------------------------
 
   useEffect(() => {
-    if (!isRunning) return;
+    if (!isRunning) {
+      return;
+    }
 
     const interval = window.setInterval(() => {
-      setRemaining((current) => Math.max(0, current - 1));
+      if (phase === "focus") {
+        // Lernzeit: Jede Sekunde wird hinzugefügt.
+        setFocusElapsed((current) => current + 1);
+      } else {
+        // Pause: Jede Sekunde wird abgezogen.
+        setBreakRemaining((current) => Math.max(0, current - 1));
+      }
     }, 1000);
 
     return () => window.clearInterval(interval);
-  }, [isRunning]);
+  }, [isRunning, phase]);
+
+  // ---------------------------------------------------------
+  // Lernziel erreicht
+  // ---------------------------------------------------------
 
   useEffect(() => {
-    if (!isRunning || remaining !== 0) return;
-
-    setIsRunning(false);
-
-    if (phase === "focus") {
-      const completed = completedSessions + 1;
-      setCompletedSessions(completed);
-
-      const nextPhase: Phase =
-        completed % 4 === 0 ? "longBreak" : "shortBreak";
-
-      setPhase(nextPhase);
-      setRemaining(DURATIONS[nextPhase]);
-    } else {
-      setPhase("focus");
-      setRemaining(DURATIONS.focus);
+    if (phase !== "focus" || goalReached) {
+      return;
     }
-  }, [remaining, isRunning, phase, completedSessions]);
+
+    if (focusElapsed >= focusDurationSeconds) {
+      // Das Lernziel wird pro Fokusphase nur einmal registriert.
+      setGoalReached(true);
+      setCompletedSessions((current) => current + 1);
+
+      // Der Hinweis wird eingeblendet, der Timer läuft weiter.
+      setReminderVisible(true);
+    }
+  }, [
+    focusElapsed,
+    focusDurationSeconds,
+    phase,
+    goalReached,
+  ]);
+
+  // ---------------------------------------------------------
+  // Pausenende
+  // ---------------------------------------------------------
+
+  useEffect(() => {
+    if (phase === "focus" || breakRemaining > 0 || !isRunning) {
+      return;
+    }
+
+    // Nach Ablauf der Pause kehrt die App zum Home-Screen zurück.
+    setIsRunning(false);
+    setPhase("focus");
+    setFocusElapsed(0);
+    setGoalReached(false);
+    setReminderVisible(false);
+    setReminderDismissed(false);
+    setScreen("home");
+  }, [breakRemaining, isRunning, phase]);
+
+  // ---------------------------------------------------------
+  // Hinweis nach Mausbewegung erneut einblenden
+  // ---------------------------------------------------------
+
+  useEffect(() => {
+    if (
+      phase !== "focus" ||
+      !goalReached ||
+      !reminderDismissed
+    ) {
+      return;
+    }
+
+    function handleMouseMove() {
+      // Nach einer Mausbewegung darf der Hinweis wieder erscheinen.
+      setReminderVisible(true);
+      setReminderDismissed(false);
+    }
+
+    window.addEventListener("mousemove", handleMouseMove);
+
+    return () => {
+      window.removeEventListener("mousemove", handleMouseMove);
+    };
+  }, [phase, goalReached, reminderDismissed]);
+
+  // ---------------------------------------------------------
+  // Timersteuerung
+  // ---------------------------------------------------------
+
+  function updateDuration(nextPhase: Phase, value: string) {
+    const minutes = normalizeMinutes(value);
+
+    setDurations((current) => ({
+      ...current,
+      [nextPhase]: minutes,
+    }));
+
+    // Wenn gerade eine Pause ausgewählt ist, wird auch deren
+    // angezeigte Restzeit an die neue Dauer angepasst.
+    if (phase === nextPhase && nextPhase !== "focus" && !isRunning) {
+      setBreakRemaining(minutes * 60);
+    }
+  }
 
   function selectPhase(nextPhase: Phase) {
+    // Die Phasenauswahl ist nur auf dem Home-Screen möglich.
     setIsRunning(false);
     setPhase(nextPhase);
-    setRemaining(DURATIONS[nextPhase]);
+
+    if (nextPhase === "focus") {
+      setFocusElapsed(0);
+      setGoalReached(false);
+      setReminderVisible(false);
+      setReminderDismissed(false);
+    } else {
+      setBreakRemaining(durations[nextPhase] * 60);
+    }
+  }
+
+  function startFromHome() {
+    // Beim Start einer neuen Lernphase beginnen wir bei 00:00.
+    if (phase === "focus") {
+      setFocusElapsed(0);
+      setGoalReached(false);
+      setReminderVisible(false);
+      setReminderDismissed(false);
+    } else {
+      setBreakRemaining(durations[phase] * 60);
+    }
+
+    setIsRunning(true);
+    setScreen("focus");
   }
 
   function toggleTimer() {
-    setIsRunning((running) => !running);
+    setIsRunning((current) => !current);
+  }
+
+  function startBreak() {
+    // Nach jeweils vier erreichten Lernzielen folgt eine lange Pause.
+    const nextBreak: Phase =
+      completedSessions > 0 && completedSessions % 4 === 0
+        ? "longBreak"
+        : "shortBreak";
+
+    setPhase(nextBreak);
+    setBreakRemaining(durations[nextBreak] * 60);
+    setReminderVisible(false);
+    setReminderDismissed(false);
+    setIsRunning(true);
   }
 
   function resetTimer() {
     setIsRunning(false);
-    setRemaining(DURATIONS[phase]);
+    setPhase("focus");
+    setFocusElapsed(0);
+    setBreakRemaining(durations.shortBreak * 60);
+    setGoalReached(false);
+    setReminderVisible(false);
+    setReminderDismissed(false);
+    setScreen("home");
   }
+
+  // ---------------------------------------------------------
+  // Ansichtssteuerung
+  // ---------------------------------------------------------
+
+  function openSettings() {
+    setPreviousScreen(screen);
+    setScreen("settings");
+  }
+
+  function closeSettings() {
+    setScreen(previousScreen);
+  }
+
+  function dismissReminder() {
+    setReminderVisible(false);
+    setReminderDismissed(true);
+  }
+
+  // ---------------------------------------------------------
+  // Gemeinsame Timerdarstellung
+  // ---------------------------------------------------------
+
+  function renderTimer() {
+    return (
+      <>
+        <div className="timer-heading">
+          <span className="eyebrow">DEINE ZEIT</span>
+          <span className="phase-label">{PHASE_LABELS[phase]}</span>
+        </div>
+
+        <div className="timer-display" aria-live="off">
+          {formatTime(displayedSeconds)}
+        </div>
+
+        <div className="timer-progress">
+          <div
+            className="timer-progress-fill"
+            style={{ width: `${progress}%` }}
+          />
+        </div>
+
+        <div className="timer-caption">
+          {phase === "focus"
+            ? goalReached
+              ? "Dein Lernziel ist erreicht. Du kannst weiterlernen."
+              : "Jeder kleine Schritt zählt."
+            : "Gönn dir einen Moment zum Durchatmen."}
+        </div>
+      </>
+    );
+  }
+
+  // ---------------------------------------------------------
+  // Benutzeroberfläche
+  // ---------------------------------------------------------
 
   return (
     <main className="app">
+      {/* Der Raumhintergrund bleibt in allen Ansichten erhalten. */}
       <div className="room-background">
         <div className="room-light room-light-one" />
         <div className="room-light room-light-two" />
       </div>
 
-      <header className="top-bar">
-        <div className="brand">
-          <div className="brand-symbol">Q</div>
-          <div>
-            <div className="brand-name">QiQi Pomodoro</div>
-            <div className="brand-subtitle">Your little focus companion</div>
-          </div>
-        </div>
-
-        <div className="room-label">
-          <span className="status-dot" />
-          Raumansicht · Platzhalter
-        </div>
-      </header>
-
-      <section className="main-layout">
-        <div className="left-column">
-          <div className="welcome-text">
-            <span className="eyebrow">SCHÖN, DASS DU DA BIST</span>
-            <h1>Auf geht's!</h1>
-            <p>
-              Mach es dir gemütlich und konzentriere dich auf das,
-              was du heute erreichen möchtest.
-            </p>
-          </div>
-
-          <section className="goal-panel glass-panel">
-            <div className="panel-heading">
-              <span className="panel-icon">✦</span>
-              <span>Mein Lernziel</span>
+      {/* HOME-SCREEN */}
+      {screen === "home" && (
+        <>
+          <header className="top-bar">
+            <div className="room-label">
+              <span className="status-dot" />
+              Raumansicht · Platzhalter
             </div>
 
-            <label className="field-label" htmlFor="goal">
-              Aktuelles Ziel
-            </label>
-            <input
-              id="goal"
-              className="goal-input"
-              value={goal}
-              onChange={(event) => setGoal(event.target.value)}
-              placeholder="Was möchtest du lernen?"
-            />
+            <button
+              className="icon-button"
+              onClick={openSettings}
+              aria-label="Einstellungen öffnen"
+              title="Einstellungen"
+            >
+              ⚙
+            </button>
+          </header>
 
-            <label className="field-label" htmlFor="goal-details">
-              Notizen
-            </label>
-            <textarea
-              id="goal-details"
-              className="goal-textarea"
-              value={goalDetails}
-              onChange={(event) => setGoalDetails(event.target.value)}
-              placeholder="Zum Beispiel: Kapitel 1 bis 3 wiederholen ..."
-              rows={3}
-            />
+          <section className="main-layout">
+            <div className="left-column">
+              <div className="welcome-text">
+                <span className="eyebrow">SCHÖN, DASS DU DA BIST</span>
+                <h1>Auf geht's!</h1>
+                <p>
+                  Mach es dir gemütlich und konzentriere dich auf das,
+                  was du heute erreichen möchtest.
+                </p>
+              </div>
+
+              <section className="goal-panel glass-panel">
+                <div className="panel-heading">
+                  <span className="panel-icon">✦</span>
+                  <span>Mein Lernziel</span>
+                </div>
+
+                <label className="field-label" htmlFor="goal">
+                  Aktuelles Ziel
+                </label>
+                <input
+                  id="goal"
+                  className="goal-input"
+                  value={goal}
+                  onChange={(event) => setGoal(event.target.value)}
+                  placeholder="Was möchtest du lernen?"
+                />
+
+                <label className="field-label" htmlFor="goal-details">
+                  Notizen
+                </label>
+                <textarea
+                  id="goal-details"
+                  className="goal-textarea"
+                  value={goalDetails}
+                  onChange={(event) => setGoalDetails(event.target.value)}
+                  placeholder="Zum Beispiel: Kapitel 1 bis 3 wiederholen ..."
+                  rows={3}
+                />
+              </section>
+
+              <section className="companion-panel glass-panel">
+                <div className="companion-avatar">♡</div>
+                <div className="companion-copy">
+                  <span className="companion-name">QiQi</span>
+                  <span className="companion-message">
+                    Ich bin bereit, wenn du es bist.
+                  </span>
+                </div>
+                <span className="mood-indicator">✧</span>
+              </section>
+            </div>
+
+            <div className="right-column">
+              <section className="timer-panel glass-panel">
+                <div className="timer-heading">
+                  <span className="eyebrow">DEINE ZEIT</span>
+                  <span className="phase-label">
+                    {PHASE_LABELS[phase]}
+                  </span>
+                </div>
+
+                <div className="phase-selector">
+                  {(["focus", "shortBreak", "longBreak"] as Phase[]).map(
+                    (item) => (
+                      <button
+                        key={item}
+                        className={
+                          phase === item
+                            ? "phase-button active"
+                            : "phase-button"
+                        }
+                        onClick={() => selectPhase(item)}
+                      >
+                        {item === "focus"
+                          ? "Fokus"
+                          : item === "shortBreak"
+                            ? "Kurzpause"
+                            : "Langpause"}
+                      </button>
+                    )
+                  )}
+                </div>
+
+                <div className="duration-editor">
+                  <label htmlFor="home-duration">
+                    Dauer in Minuten
+                  </label>
+                  <input
+                    id="home-duration"
+                    type="number"
+                    min="1"
+                    max="240"
+                    value={durations[phase]}
+                    onChange={(event) =>
+                      updateDuration(phase, event.target.value)
+                    }
+                    disabled={isRunning}
+                  />
+                </div>
+
+                <div className="timer-display" aria-live="off">
+                  {phase === "focus"
+                    ? formatTime(focusElapsed)
+                    : formatTime(breakRemaining)}
+                </div>
+
+                <div className="timer-caption">
+                  {phase === "focus"
+                    ? "Die Lernzeit zählt aufwärts."
+                    : "Die Pausenzeit zählt herunter."}
+                </div>
+
+                <div className="timer-controls">
+                  <button
+                    className="start-button"
+                    onClick={startFromHome}
+                  >
+                    ▶ Start
+                  </button>
+                </div>
+              </section>
+
+              <section className="session-panel glass-panel">
+                <div>
+                  <span className="eyebrow">DEIN FORTSCHRITT</span>
+                  <div className="session-count">
+                    {completedSessions}
+                    <span> erreichte Lernziele</span>
+                  </div>
+                </div>
+
+                <div className="session-dots">
+                  {[0, 1, 2, 3].map((number) => (
+                    <span
+                      key={number}
+                      className={
+                        completedSessions % 4 > number
+                          ? "session-dot completed"
+                          : "session-dot"
+                      }
+                    />
+                  ))}
+                </div>
+              </section>
+            </div>
           </section>
 
-          <section className="companion-panel glass-panel">
-            <div className="companion-avatar">♡</div>
-            <div className="companion-copy">
+          <footer className="bottom-bar">
+            <span>Ein Schritt nach dem anderen ♡</span>
+          </footer>
+        </>
+      )}
+
+      {/* FOKUSANSICHT: Nur Timer, QiQi und wenige Bedienelemente. */}
+      {screen === "focus" && (
+        <section className="focus-screen">
+          <button
+            className="icon-button focus-settings-button"
+            onClick={openSettings}
+            aria-label="Einstellungen öffnen"
+            title="Einstellungen"
+          >
+            ⚙
+          </button>
+
+          <div className="focus-content">
+            <div className="focus-companion">
+              <div className="focus-avatar">♡</div>
               <span className="companion-name">QiQi</span>
               <span className="companion-message">
-                {isRunning
-                  ? "Ich passe auf deine Fokuszeit auf!"
-                  : "Ich bin bereit, wenn du es bist."}
+                {phase === "focus"
+                  ? isRunning
+                    ? "Ich passe auf deine Fokuszeit auf!"
+                    : "Ich warte hier auf dich."
+                  : "Erhol dich ein bisschen. ♡"}
               </span>
             </div>
-            <span className="mood-indicator">✧</span>
-          </section>
-        </div>
 
-        <div className="right-column">
-          <section className="timer-panel glass-panel">
-            <div className="timer-heading">
-              <span className="eyebrow">DEINE ZEIT</span>
-              <span className="phase-label">{PHASE_LABELS[phase]}</span>
-            </div>
+            <section className="timer-panel focus-timer-panel glass-panel">
+              {renderTimer()}
 
-            <div className="phase-selector">
+              <div className="timer-controls">
+                <button className="start-button" onClick={toggleTimer}>
+                  {isRunning ? "Ⅱ  Pause" : "▶  Weiter"}
+                </button>
+
+                {phase === "focus" && (
+                  <button
+                    className="secondary-button"
+                    onClick={startBreak}
+                  >
+                    Pause starten
+                  </button>
+                )}
+
+                <button
+                  className="reset-button"
+                  onClick={resetTimer}
+                  aria-label="Zurück zum Home-Screen"
+                  title="Zurück zum Home-Screen"
+                >
+                  ↺
+                </button>
+              </div>
+            </section>
+          </div>
+
+          {/* Der Hinweis bleibt unabhängig vom Timer sichtbar steuerbar. */}
+          {reminderVisible && phase === "focus" && (
+            <div className="break-reminder" role="status">
               <button
-                className={phase === "focus" ? "phase-button active" : "phase-button"}
-                onClick={() => selectPhase("focus")}
+                className="reminder-close"
+                onClick={dismissReminder}
+                aria-label="Hinweis schließen"
+                title="Schließen"
               >
-                Fokus
+                ×
               </button>
+
+              <span className="reminder-icon">♡</span>
+              <div>
+                <strong>Zeit für eine Pause!</strong>
+                <p>
+                  Du hast deine eingestellte Lernzeit erreicht.
+                  Gönn dir einen Moment zum Durchatmen.
+                </p>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* SETTINGS: Der Raum bleibt hinter dem Einstellungsfenster sichtbar. */}
+      {screen === "settings" && (
+        <section className="settings-screen">
+          <div className="settings-panel glass-panel">
+            <div className="settings-heading">
+              <div>
+                <span className="eyebrow">QI QI POMODORO</span>
+                <h1>Einstellungen</h1>
+              </div>
+
               <button
-                className={
-                  phase === "shortBreak"
-                    ? "phase-button active"
-                    : "phase-button"
-                }
-                onClick={() => selectPhase("shortBreak")}
+                className="icon-button"
+                onClick={closeSettings}
+                aria-label="Einstellungen schließen"
+                title="Zurück"
               >
-                Kurzpause
-              </button>
-              <button
-                className={
-                  phase === "longBreak"
-                    ? "phase-button active"
-                    : "phase-button"
-                }
-                onClick={() => selectPhase("longBreak")}
-              >
-                Langpause
+                ×
               </button>
             </div>
 
-            <div
-              className="timer-display"
-              aria-live="off"
-              aria-label={`Verbleibende Zeit: ${formatTime(remaining)}`}
-            >
-              {formatTime(remaining)}
-            </div>
+            <div className="settings-section">
+              <h2>Timer-Dauern</h2>
+              <p>
+                Lege fest, wie lange deine Lern- und Pausenphasen dauern.
+              </p>
 
-            <div className="timer-progress">
-              <div
-                className="timer-progress-fill"
-                style={{ width: `${progress}%` }}
-              />
-            </div>
+              <div className="settings-duration-list">
+                <label className="settings-duration-row">
+                  <span>Fokuszeit</span>
+                  <span className="settings-number">
+                    <input
+                      type="number"
+                      min="1"
+                      max="240"
+                      value={durations.focus}
+                      onChange={(event) =>
+                        updateDuration("focus", event.target.value)
+                      }
+                    />
+                    Min.
+                  </span>
+                </label>
 
-            <div className="timer-caption">
-              {isRunning ? "Du bist gerade fokussiert." : "Jeder kleine Schritt zählt."}
-            </div>
+                <label className="settings-duration-row">
+                  <span>Kurze Pause</span>
+                  <span className="settings-number">
+                    <input
+                      type="number"
+                      min="1"
+                      max="240"
+                      value={durations.shortBreak}
+                      onChange={(event) =>
+                        updateDuration("shortBreak", event.target.value)
+                      }
+                    />
+                    Min.
+                  </span>
+                </label>
 
-            <div className="timer-controls">
-              <button className="start-button" onClick={toggleTimer}>
-                {isRunning ? "Ⅱ  Pause" : "▶  Start"}
-              </button>
-              <button
-                className="reset-button"
-                onClick={resetTimer}
-                aria-label="Timer zurücksetzen"
-                title="Timer zurücksetzen"
-              >
-                ↺
-              </button>
-            </div>
-          </section>
-
-          <section className="session-panel glass-panel">
-            <div>
-              <span className="eyebrow">DEIN FORTSCHRITT</span>
-              <div className="session-count">
-                {completedSessions}
-                <span> abgeschlossene Fokus-Sessions</span>
+                <label className="settings-duration-row">
+                  <span>Lange Pause</span>
+                  <span className="settings-number">
+                    <input
+                      type="number"
+                      min="1"
+                      max="240"
+                      value={durations.longBreak}
+                      onChange={(event) =>
+                        updateDuration("longBreak", event.target.value)
+                      }
+                    />
+                    Min.
+                  </span>
+                </label>
               </div>
             </div>
 
-            <div className="session-dots">
-              {[0, 1, 2, 3].map((number) => (
-                <span
-                  key={number}
-                  className={
-                    completedSessions % 4 > number
-                      ? "session-dot completed"
-                      : "session-dot"
-                  }
-                />
-              ))}
+            <div className="settings-note">
+              Weitere Einstellungen für QiQi, Räume und Verhalten
+              ergänzen wir in späteren Entwicklungsschritten.
             </div>
-          </section>
-        </div>
-      </section>
 
-      <footer className="bottom-bar">
-        <span>QiQi Pomodoro</span>
-        <span>Ein Schritt nach dem anderen ♡</span>
-      </footer>
+            <button className="start-button settings-done" onClick={closeSettings}>
+              Fertig
+            </button>
+          </div>
+        </section>
+      )}
     </main>
   );
 }
 
 export default App;
-
