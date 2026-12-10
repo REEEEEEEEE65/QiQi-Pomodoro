@@ -166,6 +166,10 @@ function App() {
 
   const [isRunning, setIsRunning] = useState(false);
 
+  // Bleibt auch bei pausiertem Timer aktiv, damit der Home-Screen
+  // die laufende Session weiterhin als kleine Timeranzeige darstellen kann.
+  const [sessionActive, setSessionActive] = useState(false);
+
   // Die Lernzeit zählt aufwärts.
   const [focusElapsed, setFocusElapsed] = useState(0);
 
@@ -304,6 +308,7 @@ function App() {
 
     // Nach Ablauf der Pause kehrt die App zum Home-Screen zurück.
     setIsRunning(false);
+    setSessionActive(false);
     setPhase("focus");
     setFocusElapsed(0);
     setGoalReached(false);
@@ -363,6 +368,7 @@ function App() {
       setBreakRemaining(durations[phase] * 60);
     }
 
+    setSessionActive(true);
     setIsRunning(true);
     setScreen("focus");
   }
@@ -390,6 +396,7 @@ function App() {
 
   function resetTimer() {
     setIsRunning(false);
+    setSessionActive(false);
     setPhase("focus");
     setFocusElapsed(0);
     setBreakRemaining(durations.shortBreak * 60);
@@ -450,6 +457,27 @@ function App() {
             </button>
           </header>
 
+          {/* Während einer aktiven oder pausierten Session bleibt der echte Timer
+              oben rechts sichtbar. Ein Klick führt zurück zur Sessionansicht. */}
+          {sessionActive && (
+            <button
+              className="home-session-timer glass-panel"
+              onClick={() => setScreen("focus")}
+              aria-label="Zur laufenden Session zurückkehren"
+              title="Zur Session zurückkehren"
+            >
+              <span className="home-session-timer-label">
+                {PHASE_LABELS[phase]}
+              </span>
+              <span className="home-session-timer-value">
+                {formatTime(phase === "focus" ? focusElapsed : breakRemaining)}
+              </span>
+              <span className="home-session-timer-hint">
+                {isRunning ? "Session läuft · Zurück" : "Pausiert · Zurück"}
+              </span>
+            </button>
+          )}
+
           <section className="main-layout">
             <div className="left-column">
               <div className="welcome-text">
@@ -504,6 +532,7 @@ function App() {
             </div>
 
             <div className="right-column">
+              {!sessionActive && (
               <section className="timer-panel glass-panel">
                 <div className="timer-heading">
                   <span className="eyebrow">DEINE ZEIT</span>
@@ -560,6 +589,7 @@ function App() {
                   </button>
                 </div>
               </section>
+              )}
 
               <section className="session-panel glass-panel">
                 <div>
@@ -598,8 +628,8 @@ function App() {
           {/* Home beendet die aktuelle Lernphase sofort und kehrt zur Startansicht zurück. */}
           <button
             className="icon-button focus-home-button"
-            onClick={resetTimer}
-            aria-label="Zum Home-Screen zurückkehren"
+            onClick={() => setScreen("home")}
+            aria-label="Home-Screen öffnen"
             title="Home"
           >
             ⌂
