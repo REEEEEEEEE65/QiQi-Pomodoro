@@ -1416,3 +1416,70 @@ textarea:focus-visible {
   line-height: 1.35;
   vertical-align: middle;
 }
+
+
+/* ---------------------------------------------------------
+   Exakte Zentrierung der Home- und Einstellungsbuttons
+   --------------------------------------------------------- */
+
+.focus-home-button,
+.focus-settings-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  text-align: center;
+}
+
+.focus-home-button {
+  padding: 0;
+}
+
+.focus-settings-button {
+  padding: 0;
+}
+
+
+/* ---------------------------------------------------------
+   Sichtbare Einfügeposition beim Sortieren von Fächern/Kapiteln
+   --------------------------------------------------------- */
+
+.topic-subject,
+.topic-chapter {
+  position: relative;
+}
+
+.topic-subject.drop-target-before::before,
+.topic-subject.drop-target-after::after,
+.topic-chapter.drop-target-before::before,
+.topic-chapter.drop-target-after::after {
+  content: "";
+  position: absolute;
+  z-index: 15;
+  left: 8px;
+  right: 8px;
+  height: 2px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow:
+    0 0 4px rgba(255, 255, 255, 0.85),
+    0 0 10px rgba(255, 255, 255, 0.35);
+  pointer-events: none;
+}
+
+.topic-subject.drop-target-before::before,
+.topic-chapter.drop-target-before::before {
+  top: -2px;
+}
+
+.topic-subject.drop-target-after::after,
+.topic-chapter.drop-target-after::after {
+  bottom: -2px;
+}
+
+.topic-subject.drop-target-before,
+.topic-subject.drop-target-after,
+.topic-chapter.drop-target-before,
+.topic-chapter.drop-target-after {
+  border-color: rgba(255, 255, 255, 0.32);
+}

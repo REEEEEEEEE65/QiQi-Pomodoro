@@ -206,6 +206,12 @@ function TopicsPanel() {
     subjectId: string;
     chapterId: string;
   } | null>(null);
+  const [dropIndicator, setDropIndicator] = useState<{
+    kind: "subject" | "chapter";
+    subjectId?: string;
+    targetId: string;
+    position: "before" | "after";
+  } | null>(null);
 
   // Jede Änderung wird unmittelbar lokal gespeichert und ist nach einem
   // Neustart weiterhin vorhanden.
@@ -345,39 +351,60 @@ function TopicsPanel() {
     );
   }
 
-  function reorderSubjects(targetId: string) {
+  function reorderSubjects(targetId: string, position: "before" | "after") {
     if (!draggedSubjectId || draggedSubjectId === targetId) return;
     setSubjects((current) => {
       const from = current.findIndex((item) => item.id === draggedSubjectId);
-      const to = current.findIndex((item) => item.id === targetId);
-      if (from < 0 || to < 0) return current;
+      const target = current.findIndex((item) => item.id === targetId);
+      if (from < 0 || target < 0) return current;
+
       const next = [...current];
       const [moved] = next.splice(from, 1);
-      next.splice(to, 0, moved);
+      const targetAfterRemoval = next.findIndex((item) => item.id === targetId);
+      const insertionIndex = targetAfterRemoval + (position === "after" ? 1 : 0);
+      next.splice(insertionIndex, 0, moved);
       return next;
     });
     setDraggedSubjectId(null);
+    setDropIndicator(null);
   }
 
-  function reorderChapters(subjectId: string, targetId: string) {
+  function reorderChapters(
+    subjectId: string,
+    targetId: string,
+    position: "before" | "after"
+  ) {
     if (!draggedChapter || draggedChapter.subjectId !== subjectId) return;
     if (draggedChapter.chapterId === targetId) return;
+
     setSubjects((current) =>
       current.map((subject) => {
         if (subject.id !== subjectId) return subject;
         const from = subject.chapters.findIndex(
           (item) => item.id === draggedChapter.chapterId
         );
-        const to = subject.chapters.findIndex((item) => item.id === targetId);
-        if (from < 0 || to < 0) return subject;
+        const target = subject.chapters.findIndex((item) => item.id === targetId);
+        if (from < 0 || target < 0) return subject;
+
         const chapters = [...subject.chapters];
         const [moved] = chapters.splice(from, 1);
-        chapters.splice(to, 0, moved);
+        const targetAfterRemoval = chapters.findIndex((item) => item.id === targetId);
+        const insertionIndex = targetAfterRemoval + (position === "after" ? 1 : 0);
+        chapters.splice(insertionIndex, 0, moved);
         return { ...subject, chapters };
       })
     );
     setDraggedChapter(null);
+    setDropIndicator(null);
   }
+
+  // Bestimmt anhand der Mausposition, ob die Einfügelinie ober- oder
+  // unterhalb des jeweiligen Faches/Kapitels angezeigt werden soll.
+  function getDropPosition(element: HTMLElement, clientY: number): "before" | "after" {
+    const bounds = element.getBoundingClientRect();
+    return clientY < bounds.top + bounds.height / 2 ? "before" : "after";
+  }
+
 
   return (
     <section className="topics-panel glass-panel">
@@ -414,10 +441,34 @@ function TopicsPanel() {
         <div className="topics-list">
           {subjects.map((subject) => (
             <article
-              className="topic-subject"
+              className={`topic-subject ${
+                dropIndicator?.kind === "subject" &&
+                dropIndicator.targetId === subject.id
+                  ? `drop-target-${dropIndicator.position}`
+                  : ""
+              }`}
               key={subject.id}
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={() => reorderSubjects(subject.id)}
+              onDragOver={(event) => {
+                if (!draggedSubjectId) return;
+                event.preventDefault();
+                setDropIndicator({
+                  kind: "subject",
+                  targetId: subject.id,
+                  position: getDropPosition(event.currentTarget, event.clientY),
+                });
+              }}
+              onDragLeave={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                  setDropIndicator(null);
+                }
+              }}
+              onDrop={(event) => {
+                event.preventDefault();
+                reorderSubjects(
+                  subject.id,
+                  getDropPosition(event.currentTarget, event.clientY)
+                );
+              }}
             >
               <div className="topic-subject-heading">
                 <span
@@ -430,8 +481,12 @@ function TopicsPanel() {
                   onDragStart={(event) => {
                     event.stopPropagation();
                     setDraggedSubjectId(subject.id);
+                    setDropIndicator(null);
                   }}
-                  onDragEnd={() => setDraggedSubjectId(null)}
+                  onDragEnd={() => {
+                    setDraggedSubjectId(null);
+                    setDropIndicator(null);
+                  }}
                 >
                   ⠿
                 </span>
@@ -461,12 +516,39 @@ function TopicsPanel() {
 
                     return (
                       <div
-                        className="topic-chapter"
+                        className={`topic-chapter ${
+                          dropIndicator?.kind === "chapter" &&
+                          dropIndicator.subjectId === subject.id &&
+                          dropIndicator.targetId === chapter.id
+                            ? `drop-target-${dropIndicator.position}`
+                            : ""
+                        }`}
                         key={chapter.id}
-                        onDragOver={(event) => event.preventDefault()}
-                        onDrop={(event) => {
+                        onDragOver={(event) => {
+                          if (!draggedChapter || draggedChapter.subjectId !== subject.id) return;
+                          event.preventDefault();
                           event.stopPropagation();
-                          reorderChapters(subject.id, chapter.id);
+                          setDropIndicator({
+                            kind: "chapter",
+                            subjectId: subject.id,
+                            targetId: chapter.id,
+                            position: getDropPosition(event.currentTarget, event.clientY),
+                          });
+                        }}
+                        onDragLeave={(event) => {
+                          event.stopPropagation();
+                          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                            setDropIndicator(null);
+                          }
+                        }}
+                        onDrop={(event) => {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          reorderChapters(
+                            subject.id,
+                            chapter.id,
+                            getDropPosition(event.currentTarget, event.clientY)
+                          );
                         }}
                       >
                         <div className="topic-chapter-heading">
@@ -483,8 +565,12 @@ function TopicsPanel() {
                                 subjectId: subject.id,
                                 chapterId: chapter.id,
                               });
+                              setDropIndicator(null);
                             }}
-                            onDragEnd={() => setDraggedChapter(null)}
+                            onDragEnd={() => {
+                              setDraggedChapter(null);
+                              setDropIndicator(null);
+                            }}
                           >
                             ⠿
                           </span>
