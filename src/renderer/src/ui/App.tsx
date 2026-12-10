@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type WheelEvent } from "react";
 import "./styles.css";
 
 // Die App unterscheidet zwischen Lernzeit und zwei Pausenarten.
@@ -77,50 +77,152 @@ function TimeWheelColumn({
   onChange,
 }: TimeWheelColumnProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
-  const lastReportedValueRef = useRef(value);
+  const wheelLockRef = useRef(false);
+  const wheelLockTimerRef = useRef<number | null>(null);
+  const programmaticScrollTimerRef = useRef<number | null>(null);
+  const currentValueRef = useRef(value);
+  const isProgrammaticScrollRef = useRef(false);
+  const isInitialPositionSetRef = useRef(false);
 
-  // Beim ersten Rendern wird der gespeicherte Wert mittig positioniert.
-  // Spätere Änderungen von außen (z. B. durch die Stunden-Spalte) werden
-  // ebenfalls übernommen. Eigene Scrollbewegungen werden nicht blockiert.
+  // Die Startposition wird einmalig auf den aktuell gespeicherten Wert gesetzt.
+  // Externe Änderungen werden ebenfalls übernommen, eigene Scrollbewegungen
+  // dagegen nicht durch ein React-Update unterbrochen.
   useEffect(() => {
     const element = scrollRef.current;
     if (!element) return;
 
-    if (lastReportedValueRef.current !== value) {
+    currentValueRef.current = value;
+
+    if (!isInitialPositionSetRef.current) {
       const selectedIndex = values.indexOf(value);
       if (selectedIndex >= 0) {
         element.scrollTop = selectedIndex * WHEEL_ITEM_HEIGHT;
+        isInitialPositionSetRef.current = true;
       }
-      lastReportedValueRef.current = value;
       return;
     }
 
-    // Beim ersten Anzeigen steht der ausgewählte Eintrag bereits in der Mitte.
-    const selectedIndex = values.indexOf(value);
-    if (selectedIndex >= 0 && element.scrollTop === 0) {
-      element.scrollTop = selectedIndex * WHEEL_ITEM_HEIGHT;
+    const currentIndex = values.indexOf(currentValueRef.current);
+    const targetIndex = values.indexOf(value);
+
+    if (targetIndex >= 0 && currentIndex !== targetIndex) {
+      currentValueRef.current = value;
+      isProgrammaticScrollRef.current = true;
+      element.scrollTo({
+        top: targetIndex * WHEEL_ITEM_HEIGHT,
+        behavior: "smooth",
+      });
+
+      if (programmaticScrollTimerRef.current !== null) {
+        window.clearTimeout(programmaticScrollTimerRef.current);
+      }
+
+      programmaticScrollTimerRef.current = window.setTimeout(() => {
+        isProgrammaticScrollRef.current = false;
+      }, 260);
     }
   }, [value, values]);
 
-  function handleScroll() {
-    const element = scrollRef.current;
-    if (!element) return;
+  // Ein einzelnes Mausrad-Raster wählt exakt den direkt benachbarten Wert.
+  // deltaY wird nur für die Richtung genutzt, niemals als Pixelstrecke.
+  // So kann ein großer deltaY-Wert nicht mehrere Zahlen überspringen.
+  function handleWheel(event: WheelEvent<HTMLDivElement>) {
+    event.preventDefault();
 
-    // Die Scrollposition wird auf die nächstgelegene Zeile gerundet.
-    const selectedIndex = Math.round(
-      element.scrollTop / WHEEL_ITEM_HEIGHT
-    );
-    const nextValue = values[
-      Math.min(values.length - 1, Math.max(0, selectedIndex))
-    ];
-
-    if (nextValue !== undefined && nextValue !== value) {
-      // Merken, dass die Änderung aus der eigenen Scrollbewegung stammt.
-      // So setzt der Effekt die Scrollposition nicht bei jedem Tick zurück.
-      lastReportedValueRef.current = nextValue;
-      onChange(nextValue);
+    if (event.deltaY === 0 || wheelLockRef.current) {
+      return;
     }
+
+    const currentIndex = values.indexOf(currentValueRef.current);
+    const safeCurrentIndex = currentIndex >= 0 ? currentIndex : 0;
+    const direction = event.deltaY > 0 ? 1 : -1;
+    const nextIndex = Math.min(
+      values.length - 1,
+      Math.max(0, safeCurrentIndex + direction)
+    );
+    const nextValue = values[nextIndex];
+
+    if (nextValue === undefined || nextIndex === safeCurrentIndex) {
+      return;
+    }
+
+    // Sofortige Aktualisierung der Referenz verhindert, dass mehrere schnelle
+    // Events denselben alten React-State lesen und dadurch Werte verlieren.
+    currentValueRef.current = nextValue;
+    onChange(nextValue);
+
+    const element = scrollRef.current;
+    if (element) {
+      isProgrammaticScrollRef.current = true;
+      element.scrollTo({
+        top: nextIndex * WHEEL_ITEM_HEIGHT,
+        behavior: "smooth",
+      });
+    }
+
+    // Manche Mausrad-Treiber senden mehrere Events für ein einziges Raster.
+    // Die kurze Sperre fasst diesen Event-Strom zu genau einem Schritt zusammen.
+    wheelLockRef.current = true;
+
+    if (wheelLockTimerRef.current !== null) {
+      window.clearTimeout(wheelLockTimerRef.current);
+    }
+
+    wheelLockTimerRef.current = window.setTimeout(() => {
+      wheelLockRef.current = false;
+      wheelLockTimerRef.current = null;
+    }, 120);
+
+    if (programmaticScrollTimerRef.current !== null) {
+      window.clearTimeout(programmaticScrollTimerRef.current);
+    }
+
+    programmaticScrollTimerRef.current = window.setTimeout(() => {
+      isProgrammaticScrollRef.current = false;
+    }, 280);
   }
+
+  // Touch- oder Trackpad-Bewegungen werden nach dem Loslassen auf die
+  // nächstgelegene Zeile eingerastet. Mausrad-Animationen werden ignoriert.
+  function handleScroll() {
+    if (isProgrammaticScrollRef.current) return;
+
+    if (programmaticScrollTimerRef.current !== null) {
+      window.clearTimeout(programmaticScrollTimerRef.current);
+    }
+
+    programmaticScrollTimerRef.current = window.setTimeout(() => {
+      const element = scrollRef.current;
+      if (!element) return;
+
+      const selectedIndex = Math.min(
+        values.length - 1,
+        Math.max(0, Math.round(element.scrollTop / WHEEL_ITEM_HEIGHT))
+      );
+      const nextValue = values[selectedIndex];
+
+      if (nextValue === undefined) return;
+
+      currentValueRef.current = nextValue;
+      onChange(nextValue);
+
+      element.scrollTo({
+        top: selectedIndex * WHEEL_ITEM_HEIGHT,
+        behavior: "smooth",
+      });
+    }, 120);
+  }
+
+  useEffect(() => {
+    return () => {
+      if (wheelLockTimerRef.current !== null) {
+        window.clearTimeout(wheelLockTimerRef.current);
+      }
+      if (programmaticScrollTimerRef.current !== null) {
+        window.clearTimeout(programmaticScrollTimerRef.current);
+      }
+    };
+  }, []);
 
   return (
     <div className="time-wheel-column">
@@ -133,12 +235,13 @@ function TimeWheelColumn({
           ref={scrollRef}
           className="time-wheel-scroll"
           onScroll={handleScroll}
+          onWheel={handleWheel}
           role="listbox"
           aria-label={label}
           aria-activedescendant={`${label}-${value}`}
           tabIndex={0}
         >
-          {/* Zwei Leerzeilen sorgen dafür, dass auch Randwerte mittig stehen. */}
+          {/* Leerraum hält auch den ersten und letzten Wert mittig. */}
           <div className="time-wheel-spacer" aria-hidden="true" />
 
           {values.map((item) => (
@@ -154,15 +257,26 @@ function TimeWheelColumn({
                   : "time-wheel-item"
               }
               onClick={() => {
-                lastReportedValueRef.current = item;
+                currentValueRef.current = item;
                 onChange(item);
+
                 const element = scrollRef.current;
                 const index = values.indexOf(item);
+
                 if (element && index >= 0) {
+                  isProgrammaticScrollRef.current = true;
                   element.scrollTo({
                     top: index * WHEEL_ITEM_HEIGHT,
                     behavior: "smooth",
                   });
+
+                  if (programmaticScrollTimerRef.current !== null) {
+                    window.clearTimeout(programmaticScrollTimerRef.current);
+                  }
+
+                  programmaticScrollTimerRef.current = window.setTimeout(() => {
+                    isProgrammaticScrollRef.current = false;
+                  }, 280);
                 }
               }}
             >
