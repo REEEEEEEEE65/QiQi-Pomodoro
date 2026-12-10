@@ -23,6 +23,10 @@ const PHASE_LABELS: Record<Phase, string> = {
   longBreak: "Lange Pause",
 };
 
+// Nach dem Schließen der Erinnerung wird diese Zeit abgewartet,
+// bevor eine Mausbewegung die Erinnerung erneut anzeigen darf.
+const REMINDER_COOLDOWN_MS = 3000;
+
 // Wandelt Sekunden in das Format MM:SS um.
 function formatTime(totalSeconds: number): string {
   const safeSeconds = Math.max(0, totalSeconds);
@@ -78,12 +82,26 @@ function App() {
   const [goalDetails, setGoalDetails] = useState("");
 
   // ---------------------------------------------------------
-  // Einmaliger Hinweis beim Erreichen der Lernzeit
+  // Zustand der Pausenerinnerung
   // ---------------------------------------------------------
 
+  // goalReached verhindert, dass dieselbe Fokusphase mehrfach
+  // als abgeschlossene Lerneinheit gezählt wird.
   const [goalReached, setGoalReached] = useState(false);
+
+  // reminderVisible steuert die sichtbare Darstellung.
+  // Das Element bleibt nach dem ersten Erscheinen im DOM,
+  // damit auch das Ausblenden weich animiert werden kann.
   const [reminderVisible, setReminderVisible] = useState(false);
+
+  // reminderDismissed merkt sich, dass der Nutzer den Hinweis
+  // bewusst geschlossen hat.
   const [reminderDismissed, setReminderDismissed] = useState(false);
+
+  // Erst nach Ablauf dieser Sperrzeit darf eine Mausbewegung
+  // die geschlossene Erinnerung wieder einblenden.
+  const [reminderCooldownFinished, setReminderCooldownFinished] =
+    useState(false);
 
   const focusDurationSeconds = durations.focus * 60;
   const breakDurationSeconds = durations[phase] * 60;
@@ -91,16 +109,6 @@ function App() {
   // Der Timer zeigt je nach Phase eine andere Zeit an.
   const displayedSeconds =
     phase === "focus" ? focusElapsed : breakRemaining;
-
-  // Die Fortschrittsanzeige bleibt bei der Lernzeit nach Erreichen
-  // des Ziels bei 100 Prozent. Die Pausenanzeige zählt herunter.
-  const progress =
-    phase === "focus"
-      ? Math.min(100, (focusElapsed / focusDurationSeconds) * 100)
-      : Math.max(
-          0,
-          Math.min(100, (breakRemaining / breakDurationSeconds) * 100)
-        );
 
   // ---------------------------------------------------------
   // Timer-Intervall
@@ -125,7 +133,7 @@ function App() {
   }, [isRunning, phase]);
 
   // ---------------------------------------------------------
-  // Lernziel erreicht
+  // Lernzeit erreicht
   // ---------------------------------------------------------
 
   useEffect(() => {
@@ -138,14 +146,74 @@ function App() {
       setGoalReached(true);
       setCompletedSessions((current) => current + 1);
 
-      // Der Hinweis wird eingeblendet, der Timer läuft weiter.
+      // Die Erinnerung wird beim ersten Erreichen eingeblendet.
       setReminderVisible(true);
+      setReminderDismissed(false);
+      setReminderCooldownFinished(false);
     }
   }, [
     focusElapsed,
     focusDurationSeconds,
     phase,
     goalReached,
+  ]);
+
+  // ---------------------------------------------------------
+  // Sperrzeit nach dem Schließen der Erinnerung
+  // ---------------------------------------------------------
+
+  useEffect(() => {
+    if (
+      phase !== "focus" ||
+      !goalReached ||
+      !reminderDismissed
+    ) {
+      return;
+    }
+
+    // Der Timer startet erst nach dem Schließen des Popups.
+    // Während dieser drei Sekunden werden Mausbewegungen ignoriert.
+    const cooldownTimer = window.setTimeout(() => {
+      setReminderCooldownFinished(true);
+    }, REMINDER_COOLDOWN_MS);
+
+    // Wird die Fokusphase vorher beendet, wird die Sperrzeit
+    // abgebrochen und kein veralteter Zustand mehr gesetzt.
+    return () => window.clearTimeout(cooldownTimer);
+  }, [phase, goalReached, reminderDismissed]);
+
+  // ---------------------------------------------------------
+  // Erneutes Einblenden nach der Sperrzeit
+  // ---------------------------------------------------------
+
+  useEffect(() => {
+    if (
+      phase !== "focus" ||
+      !goalReached ||
+      !reminderDismissed ||
+      !reminderCooldownFinished
+    ) {
+      return;
+    }
+
+    function handleMouseMove() {
+      // Eine Mausbewegung nach Ablauf der Sperrzeit zeigt
+      // die Erinnerung wieder an.
+      setReminderVisible(true);
+      setReminderDismissed(false);
+      setReminderCooldownFinished(false);
+    }
+
+    window.addEventListener("mousemove", handleMouseMove);
+
+    return () => {
+      window.removeEventListener("mousemove", handleMouseMove);
+    };
+  }, [
+    phase,
+    goalReached,
+    reminderDismissed,
+    reminderCooldownFinished,
   ]);
 
   // ---------------------------------------------------------
@@ -164,34 +232,9 @@ function App() {
     setGoalReached(false);
     setReminderVisible(false);
     setReminderDismissed(false);
+    setReminderCooldownFinished(false);
     setScreen("home");
   }, [breakRemaining, isRunning, phase]);
-
-  // ---------------------------------------------------------
-  // Hinweis nach Mausbewegung erneut einblenden
-  // ---------------------------------------------------------
-
-  useEffect(() => {
-    if (
-      phase !== "focus" ||
-      !goalReached ||
-      !reminderDismissed
-    ) {
-      return;
-    }
-
-    function handleMouseMove() {
-      // Nach einer Mausbewegung darf der Hinweis wieder erscheinen.
-      setReminderVisible(true);
-      setReminderDismissed(false);
-    }
-
-    window.addEventListener("mousemove", handleMouseMove);
-
-    return () => {
-      window.removeEventListener("mousemove", handleMouseMove);
-    };
-  }, [phase, goalReached, reminderDismissed]);
 
   // ---------------------------------------------------------
   // Timersteuerung
@@ -222,6 +265,7 @@ function App() {
       setGoalReached(false);
       setReminderVisible(false);
       setReminderDismissed(false);
+      setReminderCooldownFinished(false);
     } else {
       setBreakRemaining(durations[nextPhase] * 60);
     }
@@ -234,6 +278,7 @@ function App() {
       setGoalReached(false);
       setReminderVisible(false);
       setReminderDismissed(false);
+      setReminderCooldownFinished(false);
     } else {
       setBreakRemaining(durations[phase] * 60);
     }
@@ -255,8 +300,12 @@ function App() {
 
     setPhase(nextBreak);
     setBreakRemaining(durations[nextBreak] * 60);
+
+    // Beim Start der Pause wird die Erinnerung vollständig beendet.
     setReminderVisible(false);
     setReminderDismissed(false);
+    setReminderCooldownFinished(false);
+
     setIsRunning(true);
   }
 
@@ -268,6 +317,7 @@ function App() {
     setGoalReached(false);
     setReminderVisible(false);
     setReminderDismissed(false);
+    setReminderCooldownFinished(false);
     setScreen("home");
   }
 
@@ -285,8 +335,13 @@ function App() {
   }
 
   function dismissReminder() {
+    // Das Popup wird ausgeblendet, bleibt aber im DOM.
+    // Dadurch kann die CSS-Transition vollständig ablaufen.
     setReminderVisible(false);
     setReminderDismissed(true);
+
+    // Die Sperrzeit beginnt erst durch diesen Klick.
+    setReminderCooldownFinished(false);
   }
 
   // ---------------------------------------------------------
@@ -303,13 +358,6 @@ function App() {
 
         <div className="timer-display" aria-live="off">
           {formatTime(displayedSeconds)}
-        </div>
-
-        <div className="timer-progress">
-          <div
-            className="timer-progress-fill"
-            style={{ width: `${progress}%` }}
-          />
         </div>
 
         <div className="timer-caption">
@@ -562,14 +610,24 @@ function App() {
             </section>
           </div>
 
-          {/* Der Hinweis bleibt unabhängig vom Timer sichtbar steuerbar. */}
-          {reminderVisible && phase === "focus" && (
-            <div className="break-reminder" role="status">
+          {/* Die Erinnerung bleibt im DOM, damit das Ausblenden
+              nicht durch ein sofortiges Entfernen unterbrochen wird. */}
+          {phase === "focus" && goalReached && (
+            <div
+              className={
+                reminderVisible
+                  ? "break-reminder is-visible"
+                  : "break-reminder is-hidden"
+              }
+              role="status"
+              aria-hidden={!reminderVisible}
+            >
               <button
                 className="reminder-close"
                 onClick={dismissReminder}
                 aria-label="Hinweis schließen"
                 title="Schließen"
+                tabIndex={reminderVisible ? 0 : -1}
               >
                 ×
               </button>
@@ -669,7 +727,10 @@ function App() {
               ergänzen wir in späteren Entwicklungsschritten.
             </div>
 
-            <button className="start-button settings-done" onClick={closeSettings}>
+            <button
+              className="start-button settings-done"
+              onClick={closeSettings}
+            >
               Fertig
             </button>
           </div>
