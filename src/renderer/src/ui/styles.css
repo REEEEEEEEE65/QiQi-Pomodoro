@@ -2204,8 +2204,39 @@ textarea:focus-visible {
   user-select: none !important;
 }
 
-/* Nach fünf Sekunden bleibt wirklich nur die digitale Zeitanzeige übrig.
-   Der Timer selbst läuft unabhängig von dieser rein visuellen Klasse weiter. */
+/*
+ * Auto-Ausblenden der Fokusoberfläche.
+ *
+ * WICHTIG: Die Timerkarte und ihr Inhalt behalten in beiden Zuständen
+ * dieselben Abmessungen, Innenabstände und Außenabstände. Die Companion-
+ * Karte bleibt unsichtbar zwar im Layout erhalten. Dadurch verschiebt sich
+ * die Timeranzeige beim Ausblenden nicht und die Ziffern bleiben exakt an
+ * derselben Bildschirmposition.
+ */
+.focus-home-button,
+.focus-settings-button,
+.focus-companion,
+.ui-edit-mode-toggle,
+.focus-timer-panel .timer-heading,
+.focus-timer-panel .timer-caption,
+.focus-timer-panel .timer-controls,
+.focus-timer-panel .ui-edit-drag-handle {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+  pointer-events: auto;
+  transition:
+    opacity 450ms cubic-bezier(0.22, 0.72, 0.22, 1),
+    transform 450ms cubic-bezier(0.22, 0.72, 0.22, 1),
+    visibility 0s linear 0s;
+}
+
+/*
+ * Erst wird die Transparenz animiert. visibility wechselt erst nach Ende
+ * der Animation auf hidden. So verschwinden die Elemente nicht abrupt.
+ * pointer-events wird sofort deaktiviert, damit unsichtbare Schaltflächen
+ * während des Ausblendens keine Klicks abfangen.
+ */
 .focus-screen.is-ui-hidden .focus-home-button,
 .focus-screen.is-ui-hidden .focus-settings-button,
 .focus-screen.is-ui-hidden .ui-edit-mode-toggle,
@@ -2216,15 +2247,30 @@ textarea:focus-visible {
 .focus-screen.is-ui-hidden .focus-timer-panel .ui-edit-drag-handle {
   opacity: 0;
   visibility: hidden;
+  transform: translateY(5px);
   pointer-events: none;
+  transition:
+    opacity 450ms cubic-bezier(0.22, 0.72, 0.22, 1),
+    transform 450ms cubic-bezier(0.22, 0.72, 0.22, 1),
+    visibility 0s linear 450ms;
 }
 
-.focus-screen.is-ui-hidden .focus-content {
-  gap: 0;
+/*
+ * Nur die optische Hülle der Timerkarte wird transparent.
+ * Padding, Breite, Höhe, content gap und Timer-Margins bleiben unverändert.
+ * Insbesondere darf hier NICHT padding: 0 oder gap: 0 gesetzt werden:
+ * Beides würde den Timer beim Wechsel der Sichtbarkeit verschieben.
+ */
+.focus-timer-panel {
+  transition:
+    background 450ms ease,
+    border-color 450ms ease,
+    box-shadow 450ms ease,
+    backdrop-filter 450ms ease,
+    -webkit-backdrop-filter 450ms ease;
 }
 
 .focus-screen.is-ui-hidden .focus-timer-panel {
-  padding: 0;
   border-color: transparent;
   background: transparent;
   box-shadow: none;
@@ -2232,26 +2278,31 @@ textarea:focus-visible {
   -webkit-backdrop-filter: none;
 }
 
+/*
+ * Die eigentliche Zeitanzeige bleibt immer sichtbar und behält ihre
+ * Typografie, Position und Abmessungen. Nur der Schatten wird weich ergänzt.
+ */
+.focus-timer-panel .timer-display {
+  transition: text-shadow 450ms ease;
+}
+
 .focus-screen.is-ui-hidden .focus-timer-panel .timer-display {
-  margin: 0;
   color: #fff;
   text-shadow: 0 5px 28px rgba(0, 0, 0, 0.32);
 }
 
-.focus-home-button,
-.focus-settings-button,
-.focus-companion,
-.focus-timer-panel,
-.ui-edit-mode-toggle {
-  transition: opacity 220ms ease, visibility 220ms ease;
-}
-
+/* Systemeinstellung für reduzierte Bewegung respektieren. */
 @media (prefers-reduced-motion: reduce) {
   .focus-home-button,
   .focus-settings-button,
   .focus-companion,
+  .ui-edit-mode-toggle,
   .focus-timer-panel,
-  .ui-edit-mode-toggle {
+  .focus-timer-panel .timer-display,
+  .focus-timer-panel .timer-heading,
+  .focus-timer-panel .timer-caption,
+  .focus-timer-panel .timer-controls,
+  .focus-timer-panel .ui-edit-drag-handle {
     transition-duration: 0.01ms;
   }
 }
