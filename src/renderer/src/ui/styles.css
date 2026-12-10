@@ -1162,15 +1162,6 @@ textarea:focus-visible {
   background: rgba(255, 255, 255, 0.055);
 }
 
-.topic-subject[draggable="true"],
-.topic-chapter[draggable="true"] {
-  cursor: grab;
-}
-
-.topic-subject:active,
-.topic-chapter:active {
-  cursor: grabbing;
-}
 
 .topic-subject-heading,
 .topic-chapter-heading {
@@ -1336,4 +1327,92 @@ textarea:focus-visible {
     top: 82px;
     right: 22px;
   }
+}
+
+
+/* ---------------------------------------------------------
+   Präzise Drag-Griffe und sauber ausgerichtete Aufklapp-Pfeile
+   --------------------------------------------------------- */
+
+/* Nur die sechs Punkte sind eine aktive Drag-Fläche. */
+.topic-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 24px;
+  flex: 0 0 20px;
+  border-radius: 5px;
+  color: rgba(255, 255, 255, 0.38);
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    color 150ms ease,
+    background 150ms ease,
+    transform 150ms ease;
+}
+
+.topic-drag-handle:hover {
+  color: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.topic-drag-handle:active {
+  cursor: grabbing;
+  color: #fff;
+  transform: scale(1.06);
+}
+
+.topic-drag-handle:focus-visible {
+  outline: 1px solid rgba(255, 255, 255, 0.65);
+  outline-offset: 2px;
+}
+
+/* Chevron statt Textzeichen: exakt mittig zur Überschrift ausgerichtet. */
+.topic-collapse-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 26px;
+  flex: 0 0 22px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.82);
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.topic-collapse-button::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-right: 1.7px solid currentColor;
+  border-bottom: 1.7px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 180ms ease, color 180ms ease;
+}
+
+.topic-collapse-button:not(.is-expanded)::before {
+  transform: translate(-2px, 0) rotate(-45deg);
+}
+
+.topic-collapse-button:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.topic-subject-heading,
+.topic-chapter-heading {
+  align-items: center;
+}
+
+.topic-title-input {
+  line-height: 1.35;
+  vertical-align: middle;
 }

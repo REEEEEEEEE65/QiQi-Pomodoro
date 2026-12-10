@@ -416,21 +416,30 @@ function TopicsPanel() {
             <article
               className="topic-subject"
               key={subject.id}
-              draggable
-              onDragStart={() => setDraggedSubjectId(subject.id)}
               onDragOver={(event) => event.preventDefault()}
               onDrop={() => reorderSubjects(subject.id)}
-              onDragEnd={() => setDraggedSubjectId(null)}
             >
               <div className="topic-subject-heading">
-                <span className="topic-drag-handle" aria-label="Fach verschieben">⠿</span>
+                <span
+                  className="topic-drag-handle"
+                  draggable
+                  role="button"
+                  tabIndex={0}
+                  aria-label="Fach verschieben"
+                  title="Zum Verschieben ziehen"
+                  onDragStart={(event) => {
+                    event.stopPropagation();
+                    setDraggedSubjectId(subject.id);
+                  }}
+                  onDragEnd={() => setDraggedSubjectId(null)}
+                >
+                  ⠿
+                </span>
                 <button
-                  className="topic-collapse-button"
+                  className={`topic-collapse-button ${subject.expanded ? "is-expanded" : ""}`}
                   onClick={() => toggleSubject(subject.id)}
                   aria-label={subject.expanded ? "Fach zuklappen" : "Fach aufklappen"}
-                >
-                  {subject.expanded ? "⌄" : "›"}
-                </button>
+                />
                 <input
                   className="topic-title-input subject-title-input"
                   value={subject.title}
@@ -454,30 +463,36 @@ function TopicsPanel() {
                       <div
                         className="topic-chapter"
                         key={chapter.id}
-                        draggable
-                        onDragStart={(event) => {
-                          event.stopPropagation();
-                          setDraggedChapter({
-                            subjectId: subject.id,
-                            chapterId: chapter.id,
-                          });
-                        }}
                         onDragOver={(event) => event.preventDefault()}
                         onDrop={(event) => {
                           event.stopPropagation();
                           reorderChapters(subject.id, chapter.id);
                         }}
-                        onDragEnd={() => setDraggedChapter(null)}
                       >
                         <div className="topic-chapter-heading">
-                          <span className="topic-drag-handle" aria-label="Kapitel verschieben">⠿</span>
+                          <span
+                            className="topic-drag-handle"
+                            draggable
+                            role="button"
+                            tabIndex={0}
+                            aria-label="Kapitel verschieben"
+                            title="Zum Verschieben ziehen"
+                            onDragStart={(event) => {
+                              event.stopPropagation();
+                              setDraggedChapter({
+                                subjectId: subject.id,
+                                chapterId: chapter.id,
+                              });
+                            }}
+                            onDragEnd={() => setDraggedChapter(null)}
+                          >
+                            ⠿
+                          </span>
                           <button
-                            className="topic-collapse-button"
+                            className={`topic-collapse-button ${chapter.expanded ? "is-expanded" : ""}`}
                             onClick={() => toggleChapter(subject.id, chapter.id)}
                             aria-label={chapter.expanded ? "Kapitel zuklappen" : "Kapitel aufklappen"}
-                          >
-                            {chapter.expanded ? "⌄" : "›"}
-                          </button>
+                          />
                           <input
                             className="topic-title-input"
                             value={chapter.title}
