@@ -1078,11 +1078,18 @@ textarea:focus-visible {
 
 .topics-panel {
   padding: 20px;
+  /*
+   * Feste Höhe verhindert, dass das Auf- und Zuklappen die linke Spalte
+   * und damit die vertikale Position anderer Home-Elemente verschiebt.
+   * Der eigentliche Themeninhalt scrollt innerhalb von .topics-list.
+   */
+  height: clamp(280px, 52vh, 590px);
   min-height: 240px;
   max-height: min(58vh, 590px);
   display: flex;
   flex-direction: column;
   gap: 14px;
+  overflow: hidden;
 }
 
 .topics-panel-heading {
@@ -1145,9 +1152,17 @@ textarea:focus-visible {
 }
 
 .topics-list {
+  /*
+   * Der Listenbereich füllt nur den freien Platz unter Überschrift und
+   * Fach-Eingabe. Lange Listen scrollen hier, nicht die gesamte Seite.
+   */
+  flex: 1 1 auto;
   min-height: 0;
+  max-height: 100%;
+  overflow-x: hidden;
   overflow-y: auto;
-  padding-right: 4px;
+  overscroll-behavior: contain;
+  padding: 1px 6px 2px 0;
   display: flex;
   flex-direction: column;
   gap: 9px;
@@ -1482,4 +1497,13 @@ textarea:focus-visible {
 .topic-chapter.drop-target-before,
 .topic-chapter.drop-target-after {
   border-color: rgba(255, 255, 255, 0.32);
+}
+
+
+/* Das Themenfenster bleibt auch auf schmalen Displays eigenständig scrollbar. */
+@media (max-width: 900px) {
+  .topics-panel {
+    height: clamp(280px, 56vh, 560px);
+    max-height: 56vh;
+  }
 }
