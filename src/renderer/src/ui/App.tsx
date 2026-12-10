@@ -750,19 +750,13 @@ function LearningGoalsPanel({
 
   return (
     <section className={`learning-goals-dock ${isExpanded ? "is-expanded" : "is-minimized"}`}>
-      <button
-        className="learning-goals-dock-toggle"
-        onClick={() => setIsExpanded((current) => !current)}
-        aria-expanded={isExpanded}
-        aria-label={isExpanded ? "Lernzielfenster minimieren" : "Lernzielfenster öffnen"}
-      >
-        <span className={`learning-goals-chevron ${isExpanded ? "is-open" : ""}`} />
-        <span>Deine Lernziele</span>
-        <span className="learning-goals-count">{activeChapterCount} offen</span>
-      </button>
-
       {isExpanded && (
         <div className="learning-goals-content">
+          <header className="learning-goals-popup-header">
+            <span className="learning-goals-popup-title">Deine Lernziele</span>
+            <span className="learning-goals-count">{activeChapterCount} offen</span>
+          </header>
+
           {activeGoals.length === 0 ? (
             <p className="learning-goals-empty">
               Noch keine offenen Lernziele. Markiere Kapitel auf dem Home-Screen mit dem Stern.
@@ -774,7 +768,7 @@ function LearningGoalsPanel({
                   <div className="learning-goal-subject-heading">
                     <span className="learning-goal-subject-dot" />
                     <strong>{subject.title}</strong>
-                    <span>{subject.chapters.length} {subject.chapters.length === 1 ? "Kapitel" : "Kapitel"}</span>
+                    <span>{subject.chapters.length} Kapitel</span>
                   </div>
 
                   {subject.chapters.map((chapter) => {
@@ -818,6 +812,15 @@ function LearningGoalsPanel({
           )}
         </div>
       )}
+
+      <button
+        className="learning-goals-dock-toggle"
+        onClick={() => setIsExpanded((current) => !current)}
+        aria-expanded={isExpanded}
+        aria-label={isExpanded ? "Lernzielfenster minimieren" : "Lernzielfenster öffnen"}
+      >
+        <span className={`learning-goals-chevron ${isExpanded ? "is-open" : ""}`} />
+      </button>
     </section>
   );
 }

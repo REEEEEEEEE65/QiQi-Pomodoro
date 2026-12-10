@@ -1558,13 +1558,13 @@ textarea:focus-visible {
 .learning-goals-dock {
   position: absolute;
   z-index: 25;
-  left: 50%;
+  right: 24px;
   bottom: 18px;
-  width: min(590px, calc(100vw - 40px));
-  transform: translateX(-50%);
+  width: min(420px, calc(100vw - 32px));
+  transform: none;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 15px;
+  border-radius: 14px;
   background: rgba(220, 213, 221, 0.16);
   color: #fff;
   box-shadow: 0 12px 36px rgba(20, 17, 28, 0.12);
@@ -1577,7 +1577,10 @@ textarea:focus-visible {
 }
 
 .learning-goals-dock.is-minimized {
-  max-height: 49px;
+  width: 52px;
+  height: 48px;
+  max-height: 48px;
+  border-radius: 12px;
 }
 
 .learning-goals-dock.is-expanded {
@@ -1779,5 +1782,267 @@ textarea:focus-visible {
   .learning-goals-content,
   .learning-goals-list {
     max-height: calc(52vh - 49px);
+  }
+}
+
+
+/* Kompakter Lernziel-Auslöser unten rechts.
+   Die Positionen werden separat über CSS-Variablen vorbereitet, damit
+   der spätere Edit-Modus sie unabhängig voneinander verschieben kann. */
+.learning-goals-dock {
+  --learning-goals-dock-right: 24px;
+  --learning-goals-dock-bottom: 18px;
+  right: var(--learning-goals-dock-right);
+  bottom: var(--learning-goals-dock-bottom);
+  left: auto;
+  transform: none;
+}
+
+.learning-goals-dock.is-minimized .learning-goals-dock-toggle {
+  width: 100%;
+  min-height: 46px;
+  height: 46px;
+  justify-content: center;
+  gap: 0;
+  padding: 0;
+}
+
+.learning-goals-dock.is-minimized .learning-goals-dock-toggle > span:not(.learning-goals-chevron) {
+  display: none;
+}
+
+.learning-goals-dock.is-minimized .learning-goals-chevron {
+  width: 9px;
+  height: 9px;
+  flex-basis: 9px;
+  transform: translateY(2px) rotate(45deg);
+}
+
+.learning-goals-dock.is-expanded {
+  width: min(420px, calc(100vw - 32px));
+  height: auto;
+  max-height: min(56vh, 590px);
+  border-radius: 14px;
+}
+
+.learning-goals-dock.is-expanded .learning-goals-dock-toggle {
+  justify-content: flex-start;
+  min-height: 48px;
+  padding: 0 16px;
+}
+
+.learning-goals-dock.is-expanded .learning-goals-dock-toggle > span {
+  display: inline-flex;
+}
+
+.learning-goals-dock.is-expanded .learning-goals-chevron {
+  transform: translateY(-2px) rotate(225deg);
+}
+
+@media (max-width: 700px) {
+  .learning-goals-dock {
+    --learning-goals-dock-right: 12px;
+    --learning-goals-dock-bottom: 12px;
+  }
+
+  .learning-goals-dock.is-expanded {
+    width: min(420px, calc(100vw - 24px));
+  }
+}
+
+
+/* Kopfzeile des Lernzielfensters: Pfeil und Titel als gemeinsame Gruppe zentrieren.
+   Die Anzahl bleibt rechts ausgerichtet; das übrige Popup-Design bleibt unverändert. */
+.learning-goals-dock.is-expanded .learning-goals-dock-toggle {
+  position: relative;
+  justify-content: center;
+}
+
+.learning-goals-dock.is-expanded .learning-goals-dock-toggle .learning-goals-chevron {
+  position: absolute;
+  left: 18px;
+  top: 50%;
+  margin: 0;
+  transform: translateY(-50%) translateY(-2px) rotate(225deg);
+}
+
+.learning-goals-dock.is-expanded .learning-goals-dock-toggle > span:nth-child(2) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.learning-goals-dock.is-expanded .learning-goals-dock-toggle .learning-goals-count {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  margin: 0;
+  transform: translateY(-50%);
+}
+
+
+/* ---------------------------------------------------------
+   Lernzielfenster als eine fest verankerte Einheit rechts unten.
+   Der kleine Pfeil bleibt am unteren rechten Rand; das Popup
+   öffnet sich direkt darüber und teilt dieselbe feste Verankerung.
+   --------------------------------------------------------- */
+
+.learning-goals-dock {
+  position: fixed;
+  z-index: 40;
+  right: 24px;
+  bottom: 18px;
+  left: auto;
+  width: 52px;
+  height: 48px;
+  max-height: none;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transform: none;
+  transition: none;
+}
+
+/* Der Popup-Container ist an denselben Dock-Anker gebunden. */
+.learning-goals-dock .learning-goals-content {
+  position: absolute;
+  right: 0;
+  bottom: 58px;
+  width: min(420px, calc(100vw - 32px));
+  max-height: min(56vh, 590px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 15px;
+  background: rgba(220, 213, 221, 0.16);
+  color: #fff;
+  box-shadow: 0 12px 36px rgba(20, 17, 28, 0.12);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  animation: learning-goals-fade-in 220ms ease both;
+}
+
+.learning-goals-popup-header {
+  position: relative;
+  min-height: 48px;
+  flex: 0 0 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 72px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.learning-goals-popup-title {
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.learning-goals-popup-header .learning-goals-count {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  margin: 0;
+  transform: translateY(-50%);
+}
+
+.learning-goals-dock .learning-goals-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: calc(min(56vh, 590px) - 48px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.learning-goals-dock .learning-goals-empty {
+  overflow-y: auto;
+}
+
+/* Kleiner Öffnen-/Schließen-Button, dauerhaft an der Dock-Ecke. */
+.learning-goals-dock .learning-goals-dock-toggle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: auto;
+  top: auto;
+  width: 52px;
+  min-width: 52px;
+  height: 48px;
+  min-height: 48px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 12px;
+  background: rgba(220, 213, 221, 0.16);
+  color: #fff;
+  box-shadow: 0 8px 24px rgba(20, 17, 28, 0.10);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.learning-goals-dock .learning-goals-chevron {
+  display: block;
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  margin: 0;
+  border-top: 1.6px solid currentColor;
+  border-left: 1.6px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 200ms ease;
+}
+
+.learning-goals-dock.is-expanded .learning-goals-chevron {
+  transform: translateY(2px) rotate(225deg);
+}
+
+.learning-goals-dock .learning-goals-dock-toggle:hover {
+  background: rgba(255, 255, 255, 0.23);
+}
+
+.learning-goals-dock .learning-goals-dock-toggle:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.72);
+  outline-offset: 3px;
+}
+
+.learning-goals-dock.is-minimized .learning-goals-content {
+  display: none;
+}
+
+.learning-goals-dock.is-expanded {
+  width: 52px;
+  height: 48px;
+  max-height: none;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+@media (max-width: 700px) {
+  .learning-goals-dock {
+    right: 12px;
+    bottom: 12px;
+  }
+
+  .learning-goals-dock .learning-goals-content {
+    width: min(420px, calc(100vw - 24px));
+    bottom: 56px;
+    max-height: 52vh;
+  }
+
+  .learning-goals-dock .learning-goals-list {
+    max-height: calc(52vh - 48px);
   }
 }
