@@ -1,79 +1,265 @@
-import React, { useState } from "react";
-import { formatTime } from "../../../systems/pomodoro/formatTime";
 
-export default function App() {
-  const [seconds, setSeconds] = useState(25 * 60);
-  const [running, setRunning] = useState(false);
+import { useEffect, useState } from "react";
+import "./styles.css";
 
-  // Temporary UI shell. The timer engine will replace this local prototype state.
-  React.useEffect(() => {
-    if (!running) return;
-    const id = window.setInterval(() => {
-      setSeconds((value) => {
-        if (value <= 1) {
-          setRunning(false);
-          return 0;
-        }
-        return value - 1;
-      });
+type Phase = "focus" | "shortBreak" | "longBreak";
+
+const DURATIONS: Record<Phase, number> = {
+  focus: 25 * 60,
+  shortBreak: 5 * 60,
+  longBreak: 15 * 60,
+};
+
+const PHASE_LABELS: Record<Phase, string> = {
+  focus: "Fokuszeit",
+  shortBreak: "Kurze Pause",
+  longBreak: "Lange Pause",
+};
+
+function formatTime(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  const remainingSeconds = seconds % 60;
+
+  return `${String(minutes).padStart(2, "0")}:${String(
+    remainingSeconds
+  ).padStart(2, "0")}`;
+}
+
+function App() {
+  const [phase, setPhase] = useState<Phase>("focus");
+  const [remaining, setRemaining] = useState(DURATIONS.focus);
+  const [isRunning, setIsRunning] = useState(false);
+  const [completedSessions, setCompletedSessions] = useState(0);
+  const [goal, setGoal] = useState("Mein nächstes Lernziel");
+  const [goalDetails, setGoalDetails] = useState("");
+
+  const duration = DURATIONS[phase];
+  const progress = ((duration - remaining) / duration) * 100;
+
+  useEffect(() => {
+    if (!isRunning) return;
+
+    const interval = window.setInterval(() => {
+      setRemaining((current) => Math.max(0, current - 1));
     }, 1000);
-    return () => window.clearInterval(id);
-  }, [running]);
+
+    return () => window.clearInterval(interval);
+  }, [isRunning]);
+
+  useEffect(() => {
+    if (!isRunning || remaining !== 0) return;
+
+    setIsRunning(false);
+
+    if (phase === "focus") {
+      const completed = completedSessions + 1;
+      setCompletedSessions(completed);
+
+      const nextPhase: Phase =
+        completed % 4 === 0 ? "longBreak" : "shortBreak";
+
+      setPhase(nextPhase);
+      setRemaining(DURATIONS[nextPhase]);
+    } else {
+      setPhase("focus");
+      setRemaining(DURATIONS.focus);
+    }
+  }, [remaining, isRunning, phase, completedSessions]);
+
+  function selectPhase(nextPhase: Phase) {
+    setIsRunning(false);
+    setPhase(nextPhase);
+    setRemaining(DURATIONS[nextPhase]);
+  }
+
+  function toggleTimer() {
+    setIsRunning((running) => !running);
+  }
+
+  function resetTimer() {
+    setIsRunning(false);
+    setRemaining(DURATIONS[phase]);
+  }
 
   return (
-    <main className="app-shell">
-      <div className="ambient-glow ambient-glow--one" />
-      <div className="ambient-glow ambient-glow--two" />
-      <header className="topbar">
-        <div className="brand-mark">Q</div>
-        <div>
-          <div className="brand-title">QiQi Pomodoro</div>
-          <div className="brand-subtitle">A little company for your focus time</div>
+    <main className="app">
+      <div className="room-background">
+        <div className="room-light room-light-one" />
+        <div className="room-light room-light-two" />
+      </div>
+
+      <header className="top-bar">
+        <div className="brand">
+          <div className="brand-symbol">Q</div>
+          <div>
+            <div className="brand-name">QiQi Pomodoro</div>
+            <div className="brand-subtitle">Your little focus companion</div>
+          </div>
         </div>
-        <div className="topbar-spacer" />
-        <span className="status-pill"><span /> FOUNDATION BUILD</span>
+
+        <div className="room-label">
+          <span className="status-dot" />
+          Raumansicht · Platzhalter
+        </div>
       </header>
 
-      <section className="welcome-panel">
-        <div className="eyebrow">YOUR SPACE IS BEING PREPARED</div>
-        <h1>Dein ruhiger Ort zum Lernen.</h1>
-        <p className="intro">
-          Das neue QiQi-Projekt ist eingerichtet. Als Nächstes verbinden wir deine Räume,
-          Charakter-Assets und die eigenständigen Anwendungssysteme.
-        </p>
-
-        <div className="timer-card">
-          <div className="timer-label">FOKUSZEIT</div>
-          <div className="timer-value">{formatTime(seconds)}</div>
-          <div className="timer-track"><div style={{ width: `${(seconds / 1500) * 100}%` }} /></div>
-          <div className="timer-actions">
-            <button className="primary-button" onClick={() => setRunning((value) => !value)}>
-              {running ? "Pause" : "Start"}
-            </button>
-            <button className="secondary-button" onClick={() => { setRunning(false); setSeconds(25 * 60); }}>
-              Zurücksetzen
-            </button>
+      <section className="main-layout">
+        <div className="left-column">
+          <div className="welcome-text">
+            <span className="eyebrow">SCHÖN, DASS DU DA BIST</span>
+            <h1>Auf geht's!</h1>
+            <p>
+              Mach es dir gemütlich und konzentriere dich auf das,
+              was du heute erreichen möchtest.
+            </p>
           </div>
-          <div className="timer-note">Prototyp-Anzeige · Der produktive Pomodoro-Controller folgt als eigenes Modul.</div>
+
+          <section className="goal-panel glass-panel">
+            <div className="panel-heading">
+              <span className="panel-icon">✦</span>
+              <span>Mein Lernziel</span>
+            </div>
+
+            <label className="field-label" htmlFor="goal">
+              Aktuelles Ziel
+            </label>
+            <input
+              id="goal"
+              className="goal-input"
+              value={goal}
+              onChange={(event) => setGoal(event.target.value)}
+              placeholder="Was möchtest du lernen?"
+            />
+
+            <label className="field-label" htmlFor="goal-details">
+              Notizen
+            </label>
+            <textarea
+              id="goal-details"
+              className="goal-textarea"
+              value={goalDetails}
+              onChange={(event) => setGoalDetails(event.target.value)}
+              placeholder="Zum Beispiel: Kapitel 1 bis 3 wiederholen ..."
+              rows={3}
+            />
+          </section>
+
+          <section className="companion-panel glass-panel">
+            <div className="companion-avatar">♡</div>
+            <div className="companion-copy">
+              <span className="companion-name">QiQi</span>
+              <span className="companion-message">
+                {isRunning
+                  ? "Ich passe auf deine Fokuszeit auf!"
+                  : "Ich bin bereit, wenn du es bist."}
+              </span>
+            </div>
+            <span className="mood-indicator">✧</span>
+          </section>
         </div>
 
-        <div className="next-grid">
-          <article className="mini-card">
-            <span className="mini-icon">⌂</span>
-            <div><strong>Deine Räume</strong><small>Warten auf deine ersten Hintergründe</small></div>
-          </article>
-          <article className="mini-card">
-            <span className="mini-icon">♡</span>
-            <div><strong>QiQi</strong><small>Charakterdarstellung wird vorbereitet</small></div>
-          </article>
-          <article className="mini-card">
-            <span className="mini-icon">✧</span>
-            <div><strong>Deine Lernziele</strong><small>Das Zielsystem folgt als separates Modul</small></div>
-          </article>
+        <div className="right-column">
+          <section className="timer-panel glass-panel">
+            <div className="timer-heading">
+              <span className="eyebrow">DEINE ZEIT</span>
+              <span className="phase-label">{PHASE_LABELS[phase]}</span>
+            </div>
+
+            <div className="phase-selector">
+              <button
+                className={phase === "focus" ? "phase-button active" : "phase-button"}
+                onClick={() => selectPhase("focus")}
+              >
+                Fokus
+              </button>
+              <button
+                className={
+                  phase === "shortBreak"
+                    ? "phase-button active"
+                    : "phase-button"
+                }
+                onClick={() => selectPhase("shortBreak")}
+              >
+                Kurzpause
+              </button>
+              <button
+                className={
+                  phase === "longBreak"
+                    ? "phase-button active"
+                    : "phase-button"
+                }
+                onClick={() => selectPhase("longBreak")}
+              >
+                Langpause
+              </button>
+            </div>
+
+            <div
+              className="timer-display"
+              aria-live="off"
+              aria-label={`Verbleibende Zeit: ${formatTime(remaining)}`}
+            >
+              {formatTime(remaining)}
+            </div>
+
+            <div className="timer-progress">
+              <div
+                className="timer-progress-fill"
+                style={{ width: `${progress}%` }}
+              />
+            </div>
+
+            <div className="timer-caption">
+              {isRunning ? "Du bist gerade fokussiert." : "Jeder kleine Schritt zählt."}
+            </div>
+
+            <div className="timer-controls">
+              <button className="start-button" onClick={toggleTimer}>
+                {isRunning ? "Ⅱ  Pause" : "▶  Start"}
+              </button>
+              <button
+                className="reset-button"
+                onClick={resetTimer}
+                aria-label="Timer zurücksetzen"
+                title="Timer zurücksetzen"
+              >
+                ↺
+              </button>
+            </div>
+          </section>
+
+          <section className="session-panel glass-panel">
+            <div>
+              <span className="eyebrow">DEIN FORTSCHRITT</span>
+              <div className="session-count">
+                {completedSessions}
+                <span> abgeschlossene Fokus-Sessions</span>
+              </div>
+            </div>
+
+            <div className="session-dots">
+              {[0, 1, 2, 3].map((number) => (
+                <span
+                  key={number}
+                  className={
+                    completedSessions % 4 > number
+                      ? "session-dot completed"
+                      : "session-dot"
+                  }
+                />
+              ))}
+            </div>
+          </section>
         </div>
       </section>
-      <footer>QI QI POMODORO <span>·</span> EARLY FOUNDATION</footer>
+
+      <footer className="bottom-bar">
+        <span>QiQi Pomodoro</span>
+        <span>Ein Schritt nach dem anderen ♡</span>
+      </footer>
     </main>
   );
 }
+
+export default App;
 
