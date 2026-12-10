@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type WheelEvent } from "react";
+import { useEffect, useState } from "react";
 import "./styles.css";
 
 // Die App unterscheidet zwischen Lernzeit und zwei Pausenarten.
@@ -26,11 +26,6 @@ const PHASE_LABELS: Record<Phase, string> = {
 // bevor eine Mausbewegung die Erinnerung erneut anzeigen darf.
 const REMINDER_COOLDOWN_MS = 3000;
 
-// Der Wheel Picker zeigt fünf Zeilen. Die mittlere Zeile ist ausgewählt.
-const WHEEL_ITEM_HEIGHT = 36;
-const HOUR_VALUES = [0, 1, 2, 3, 4];
-const MINUTE_VALUES = Array.from({ length: 60 }, (_, index) => index);
-
 // Wandelt Sekunden in das Format MM:SS um.
 function formatTime(totalSeconds: number): string {
   const safeSeconds = Math.max(0, totalSeconds);
@@ -52,7 +47,7 @@ function normalizeMinutes(value: number): number {
   return Math.min(240, Math.max(1, Math.round(value)));
 }
 
-// Wandelt die interne Minutenzahl in Stunden und Minuten für die Räder um.
+// Teilt eine Dauer in Stunden und Minuten auf.
 function splitDuration(totalMinutes: number) {
   return {
     hours: Math.floor(totalMinutes / 60),
@@ -60,256 +55,40 @@ function splitDuration(totalMinutes: number) {
   };
 }
 
-// Eine einzelne scrollbare Spalte des Zeitwählers.
-type TimeWheelColumnProps = {
-  label: string;
-  values: number[];
-  value: number;
-  suffix: string;
-  onChange: (value: number) => void;
-};
-
-function TimeWheelColumn({
-  label,
-  values,
-  value,
-  suffix,
-  onChange,
-}: TimeWheelColumnProps) {
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const wheelLockRef = useRef(false);
-  const wheelLockTimerRef = useRef<number | null>(null);
-  const programmaticScrollTimerRef = useRef<number | null>(null);
-  const currentValueRef = useRef(value);
-  const isProgrammaticScrollRef = useRef(false);
-  const isInitialPositionSetRef = useRef(false);
-
-  // Die Startposition wird einmalig auf den aktuell gespeicherten Wert gesetzt.
-  // Externe Änderungen werden ebenfalls übernommen, eigene Scrollbewegungen
-  // dagegen nicht durch ein React-Update unterbrochen.
-  useEffect(() => {
-    const element = scrollRef.current;
-    if (!element) return;
-
-    currentValueRef.current = value;
-
-    if (!isInitialPositionSetRef.current) {
-      const selectedIndex = values.indexOf(value);
-      if (selectedIndex >= 0) {
-        element.scrollTop = selectedIndex * WHEEL_ITEM_HEIGHT;
-        isInitialPositionSetRef.current = true;
-      }
-      return;
-    }
-
-    const currentIndex = values.indexOf(currentValueRef.current);
-    const targetIndex = values.indexOf(value);
-
-    if (targetIndex >= 0 && currentIndex !== targetIndex) {
-      currentValueRef.current = value;
-      isProgrammaticScrollRef.current = true;
-      element.scrollTo({
-        top: targetIndex * WHEEL_ITEM_HEIGHT,
-        behavior: "smooth",
-      });
-
-      if (programmaticScrollTimerRef.current !== null) {
-        window.clearTimeout(programmaticScrollTimerRef.current);
-      }
-
-      programmaticScrollTimerRef.current = window.setTimeout(() => {
-        isProgrammaticScrollRef.current = false;
-      }, 260);
-    }
-  }, [value, values]);
-
-  // Ein einzelnes Mausrad-Raster wählt exakt den direkt benachbarten Wert.
-  // deltaY wird nur für die Richtung genutzt, niemals als Pixelstrecke.
-  // So kann ein großer deltaY-Wert nicht mehrere Zahlen überspringen.
-  function handleWheel(event: WheelEvent<HTMLDivElement>) {
-    event.preventDefault();
-
-    if (event.deltaY === 0 || wheelLockRef.current) {
-      return;
-    }
-
-    const currentIndex = values.indexOf(currentValueRef.current);
-    const safeCurrentIndex = currentIndex >= 0 ? currentIndex : 0;
-    const direction = event.deltaY > 0 ? 1 : -1;
-    const nextIndex = Math.min(
-      values.length - 1,
-      Math.max(0, safeCurrentIndex + direction)
-    );
-    const nextValue = values[nextIndex];
-
-    if (nextValue === undefined || nextIndex === safeCurrentIndex) {
-      return;
-    }
-
-    // Sofortige Aktualisierung der Referenz verhindert, dass mehrere schnelle
-    // Events denselben alten React-State lesen und dadurch Werte verlieren.
-    currentValueRef.current = nextValue;
-    onChange(nextValue);
-
-    const element = scrollRef.current;
-    if (element) {
-      isProgrammaticScrollRef.current = true;
-      element.scrollTo({
-        top: nextIndex * WHEEL_ITEM_HEIGHT,
-        behavior: "smooth",
-      });
-    }
-
-    // Manche Mausrad-Treiber senden mehrere Events für ein einziges Raster.
-    // Die kurze Sperre fasst diesen Event-Strom zu genau einem Schritt zusammen.
-    wheelLockRef.current = true;
-
-    if (wheelLockTimerRef.current !== null) {
-      window.clearTimeout(wheelLockTimerRef.current);
-    }
-
-    wheelLockTimerRef.current = window.setTimeout(() => {
-      wheelLockRef.current = false;
-      wheelLockTimerRef.current = null;
-    }, 120);
-
-    if (programmaticScrollTimerRef.current !== null) {
-      window.clearTimeout(programmaticScrollTimerRef.current);
-    }
-
-    programmaticScrollTimerRef.current = window.setTimeout(() => {
-      isProgrammaticScrollRef.current = false;
-    }, 280);
-  }
-
-  // Touch- oder Trackpad-Bewegungen werden nach dem Loslassen auf die
-  // nächstgelegene Zeile eingerastet. Mausrad-Animationen werden ignoriert.
-  function handleScroll() {
-    if (isProgrammaticScrollRef.current) return;
-
-    if (programmaticScrollTimerRef.current !== null) {
-      window.clearTimeout(programmaticScrollTimerRef.current);
-    }
-
-    programmaticScrollTimerRef.current = window.setTimeout(() => {
-      const element = scrollRef.current;
-      if (!element) return;
-
-      const selectedIndex = Math.min(
-        values.length - 1,
-        Math.max(0, Math.round(element.scrollTop / WHEEL_ITEM_HEIGHT))
-      );
-      const nextValue = values[selectedIndex];
-
-      if (nextValue === undefined) return;
-
-      currentValueRef.current = nextValue;
-      onChange(nextValue);
-
-      element.scrollTo({
-        top: selectedIndex * WHEEL_ITEM_HEIGHT,
-        behavior: "smooth",
-      });
-    }, 120);
-  }
-
-  useEffect(() => {
-    return () => {
-      if (wheelLockTimerRef.current !== null) {
-        window.clearTimeout(wheelLockTimerRef.current);
-      }
-      if (programmaticScrollTimerRef.current !== null) {
-        window.clearTimeout(programmaticScrollTimerRef.current);
-      }
-    };
-  }, []);
-
-  return (
-    <div className="time-wheel-column">
-      <span className="time-wheel-label">{label}</span>
-
-      <div className="time-wheel-frame">
-        <div className="time-wheel-selection" aria-hidden="true" />
-
-        <div
-          ref={scrollRef}
-          className="time-wheel-scroll"
-          onScroll={handleScroll}
-          onWheel={handleWheel}
-          role="listbox"
-          aria-label={label}
-          aria-activedescendant={`${label}-${value}`}
-          tabIndex={0}
-        >
-          {/* Leerraum hält auch den ersten und letzten Wert mittig. */}
-          <div className="time-wheel-spacer" aria-hidden="true" />
-
-          {values.map((item) => (
-            <button
-              key={item}
-              id={`${label}-${item}`}
-              type="button"
-              role="option"
-              aria-selected={item === value}
-              className={
-                item === value
-                  ? "time-wheel-item selected"
-                  : "time-wheel-item"
-              }
-              onClick={() => {
-                currentValueRef.current = item;
-                onChange(item);
-
-                const element = scrollRef.current;
-                const index = values.indexOf(item);
-
-                if (element && index >= 0) {
-                  isProgrammaticScrollRef.current = true;
-                  element.scrollTo({
-                    top: index * WHEEL_ITEM_HEIGHT,
-                    behavior: "smooth",
-                  });
-
-                  if (programmaticScrollTimerRef.current !== null) {
-                    window.clearTimeout(programmaticScrollTimerRef.current);
-                  }
-
-                  programmaticScrollTimerRef.current = window.setTimeout(() => {
-                    isProgrammaticScrollRef.current = false;
-                  }, 280);
-                }
-              }}
-            >
-              <span>{item}</span>
-              <span className="time-wheel-suffix">{suffix}</span>
-            </button>
-          ))}
-
-          <div className="time-wheel-spacer" aria-hidden="true" />
-        </div>
-
-        <div className="time-wheel-fade time-wheel-fade-top" aria-hidden="true" />
-        <div className="time-wheel-fade time-wheel-fade-bottom" aria-hidden="true" />
-      </div>
-    </div>
-  );
-}
-
-// Zusammengesetzter Apple-artiger Zeitwähler für Stunden und Minuten.
-type TimeWheelPickerProps = {
+// Numerische Eingabe für Stunden und Minuten.
+// Leere Felder bleiben während des Tippens erlaubt; erst beim Verlassen
+// des Feldes wird ein gültiger Wert übernommen und auf 1–240 Minuten begrenzt.
+type TimeInputPickerProps = {
   value: number;
   onChange: (minutes: number) => void;
 };
 
-function TimeWheelPicker({ value, onChange }: TimeWheelPickerProps) {
-  const { hours, minutes } = splitDuration(value);
+function TimeInputPicker({ value, onChange }: TimeInputPickerProps) {
+  const initial = splitDuration(value);
+  const [hoursInput, setHoursInput] = useState(String(initial.hours));
+  const [minutesInput, setMinutesInput] = useState(String(initial.minutes));
 
-  function updateHours(nextHours: number) {
-    onChange(normalizeMinutes(nextHours * 60 + minutes));
-  }
+  // Änderungen von außen (z. B. durch die Einstellungen) werden angezeigt.
+  useEffect(() => {
+    const next = splitDuration(value);
+    setHoursInput(String(next.hours));
+    setMinutesInput(String(next.minutes));
+  }, [value]);
 
-  function updateMinutes(nextMinutes: number) {
-    onChange(normalizeMinutes(hours * 60 + nextMinutes));
+  function commitDuration(nextHoursText = hoursInput, nextMinutesText = minutesInput) {
+    const parsedHours = Number.parseInt(nextHoursText || "0", 10);
+    const parsedMinutes = Number.parseInt(nextMinutesText || "0", 10);
+    const safeHours = Number.isFinite(parsedHours) ? Math.max(0, parsedHours) : 0;
+    const safeMinutes = Number.isFinite(parsedMinutes)
+      ? Math.max(0, parsedMinutes)
+      : 0;
+
+    const total = normalizeMinutes(safeHours * 60 + safeMinutes);
+    const normalized = splitDuration(total);
+
+    setHoursInput(String(normalized.hours));
+    setMinutesInput(String(normalized.minutes));
+    onChange(total);
   }
 
   return (
@@ -317,26 +96,57 @@ function TimeWheelPicker({ value, onChange }: TimeWheelPickerProps) {
       <div className="time-picker-heading">
         <span className="field-label">Dauer einstellen</span>
         <span className="time-picker-current">
-          {hours} Std. {String(minutes).padStart(2, "0")} Min.
+          {splitDuration(value).hours} Std.{" "}
+          {String(splitDuration(value).minutes).padStart(2, "0")} Min.
         </span>
       </div>
 
-      <div className="time-wheel-group">
-        <TimeWheelColumn
-          label="Stunden"
-          values={HOUR_VALUES}
-          value={hours}
-          suffix="hours"
-          onChange={updateHours}
-        />
+      <div className="time-input-group">
+        <label className="time-input-column">
+          <span>Stunden</span>
+          <span className="time-input-control">
+            <input
+              type="number"
+              min="0"
+              max="4"
+              step="1"
+              inputMode="numeric"
+              value={hoursInput}
+              onChange={(event) => setHoursInput(event.target.value)}
+              onBlur={() => commitDuration()}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.currentTarget.blur();
+                }
+              }}
+              aria-label="Stunden"
+            />
+            <span>Std.</span>
+          </span>
+        </label>
 
-        <TimeWheelColumn
-          label="Minuten"
-          values={MINUTE_VALUES}
-          value={minutes}
-          suffix="min"
-          onChange={updateMinutes}
-        />
+        <label className="time-input-column">
+          <span>Minuten</span>
+          <span className="time-input-control">
+            <input
+              type="number"
+              min="0"
+              max="59"
+              step="1"
+              inputMode="numeric"
+              value={minutesInput}
+              onChange={(event) => setMinutesInput(event.target.value)}
+              onBlur={() => commitDuration()}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.currentTarget.blur();
+                }
+              }}
+              aria-label="Minuten"
+            />
+            <span>Min.</span>
+          </span>
+        </label>
       </div>
     </div>
   );
@@ -724,7 +534,7 @@ function App() {
                   )}
                 </div>
 
-                <TimeWheelPicker
+                <TimeInputPicker
                   value={durations[phase]}
                   onChange={(minutes) => updateDuration(phase, minutes)}
                 />

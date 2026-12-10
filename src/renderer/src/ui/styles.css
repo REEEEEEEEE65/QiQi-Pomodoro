@@ -857,157 +857,85 @@ textarea:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
-.time-wheel-group {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  width: min(100%, 310px);
-  margin: 0 auto;
+
+/* ---------------------------------------------------------
+   Stunden- und Minutenfelder auf dem Home-Screen
+   Optik und Eingabeverhalten orientieren sich an den Settings.
+   --------------------------------------------------------- */
+
+.time-picker {
+  width: min(100%, 340px);
+  margin: 0 auto 18px;
 }
 
-.time-wheel-column {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.time-wheel-label {
-  color: rgba(255, 255, 255, 0.48);
-  font-size: 10px;
-  letter-spacing: 0.7px;
-  text-align: center;
-}
-
-.time-wheel-frame {
-  position: relative;
-  height: 180px;
-  overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.13);
-  border-radius: 13px;
-  background: rgba(14, 14, 22, 0.20);
-}
-
-.time-wheel-selection {
-  position: absolute;
-  z-index: 1;
-  top: 72px;
-  right: 5px;
-  left: 5px;
-  height: 36px;
-  border: 1px solid rgba(255, 255, 255, 0.20);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.105);
-  pointer-events: none;
-}
-
-.time-wheel-scroll {
-  position: relative;
-  z-index: 2;
-  width: 100%;
-  height: 100%;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scroll-snap-type: none;
-  scroll-behavior: auto;
-  touch-action: pan-y;
-  scrollbar-width: none;
-  outline: none;
-}
-
-.time-wheel-scroll::-webkit-scrollbar {
-  display: none;
-}
-
-.time-wheel-spacer {
-  height: 72px;
-  flex: 0 0 72px;
-}
-
-.time-wheel-item {
-  width: 100%;
-  height: 36px;
-  min-height: 36px;
+.time-picker-heading {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 5px;
-  padding: 0 5px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: rgba(255, 255, 255, 0.36);
-  cursor: pointer;
-  font-size: 12px;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.time-picker-current {
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
-  scroll-snap-align: none;
-  transition: color 0.15s ease, font-size 0.15s ease;
 }
 
-.time-wheel-item:hover {
-  color: rgba(255, 255, 255, 0.78);
+.time-input-group {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
 }
 
-.time-wheel-item.selected {
+.time-input-column {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 11px;
+  text-align: left;
+}
+
+.time-input-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.20);
+  border-radius: 9px;
+  background: rgba(20, 20, 28, 0.25);
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.time-input-control:focus-within {
+  border-color: rgba(255, 255, 255, 0.48);
+  background: rgba(20, 20, 28, 0.38);
+}
+
+.time-input-control input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
   color: #fff;
-  font-size: 13px;
-  font-weight: 600;
+  text-align: center;
+  font: inherit;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
 }
 
-.time-wheel-suffix {
-  font-size: 10px;
-  font-weight: 400;
-  opacity: 0.82;
+.time-input-control input::-webkit-inner-spin-button,
+.time-input-control input::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
 }
 
-.time-wheel-fade {
-  position: absolute;
-  z-index: 3;
-  right: 0;
-  left: 0;
-  height: 55px;
-  pointer-events: none;
-}
-
-.time-wheel-fade-top {
-  top: 0;
-  background: linear-gradient(
-    to bottom,
-    rgba(34, 34, 43, 0.58),
-    rgba(34, 34, 43, 0)
-  );
-}
-
-.time-wheel-fade-bottom {
-  bottom: 0;
-  background: linear-gradient(
-    to top,
-    rgba(34, 34, 43, 0.58),
-    rgba(34, 34, 43, 0)
-  );
-}
-
-@media (max-width: 600px) {
-  .time-wheel-group {
-    gap: 8px;
-  }
-
-  .time-wheel-frame {
-    height: 162px;
-  }
-
-  .time-wheel-selection {
-    top: 63px;
-  }
-
-  .time-wheel-spacer {
-    height: 63px;
-    flex-basis: 63px;
-  }
-
-  .time-wheel-item {
-    height: 36px;
-    min-height: 36px;
-  }
+.time-input-control input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
 }
 
