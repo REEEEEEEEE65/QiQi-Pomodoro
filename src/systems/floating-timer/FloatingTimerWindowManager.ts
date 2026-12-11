@@ -22,6 +22,8 @@ const WINDOW_MARGIN = 28;
 export class FloatingTimerWindowManager {
   private floatingWindow: BrowserWindow | null = null;
   private mainWindow: BrowserWindow | null = null;
+
+  // Das Floating Window erhält beim Start einen sicheren Standardzustand.
   private latestState: FloatingTimerState = {
     time: "00:00",
     phase: "focus",
@@ -45,7 +47,7 @@ export class FloatingTimerWindowManager {
       frame: false,
       transparent: true,
       backgroundColor: "#00000000",
-      // Windows 11 nutzt Acrylic für echte Unschärfe des Desktops hinter dem Fenster.
+      // Windows nutzt Acrylic, sofern die jeweilige Windows-Version es unterstützt.
       // Auf anderen Plattformen übernimmt CSS den transparenten Glas-Fallback.
       backgroundMaterial: process.platform === "win32" ? "acrylic" : "none",
       hasShadow: false,
@@ -100,23 +102,33 @@ export class FloatingTimerWindowManager {
   }
 
   private handleTimerUpdate(event: IpcMainEvent, payload: unknown): void {
+    // Nur Nachrichten des verbundenen Hauptfensters werden akzeptiert.
     if (!this.mainWindow || event.sender !== this.mainWindow.webContents) return;
     if (!payload || typeof payload !== "object") return;
 
     const candidate = payload as Partial<FloatingTimerState>;
+
+    // Werte zuerst in lokale Variablen übernehmen. TypeScript kann deren Typen
+    // nach den folgenden Prüfungen zuverlässig eingrenzen.
+    const time = candidate.time;
+    const phase = candidate.phase;
+
     const validTime =
-      typeof candidate.time === "string" && /^\d{2,}:\d{2}$/.test(candidate.time);
+      typeof time === "string" && /^\d{2,}:\d{2}$/.test(time);
+
     const validPhase =
-      candidate.phase === "focus" ||
-      candidate.phase === "shortBreak" ||
-      candidate.phase === "longBreak";
+      phase === "focus" ||
+      phase === "shortBreak" ||
+      phase === "longBreak";
 
     if (!validTime || !validPhase) return;
 
+    // Ab hier sind time und phase nachweislich vollständig und korrekt typisiert.
     this.latestState = {
-      time: candidate.time,
-      phase: candidate.phase,
+      time,
+      phase,
     };
+
     this.sendLatestState();
   }
 
@@ -149,6 +161,7 @@ export class FloatingTimerWindowManager {
 
     try {
       const parsed: unknown = JSON.parse(readFileSync(filePath, "utf-8"));
+
       if (
         parsed &&
         typeof parsed === "object" &&
@@ -189,6 +202,7 @@ export class FloatingTimerWindowManager {
 
     try {
       const [x, y] = this.floatingWindow.getPosition();
+
       writeFileSync(
         this.getPositionFilePath(),
         JSON.stringify({ x, y } satisfies SavedWindowPosition),
