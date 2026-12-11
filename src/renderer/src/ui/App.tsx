@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type Dispatch, type PointerEvent as ReactPointerEvent, type SetStateAction } from "react";
 import "./styles.css";
+import type { FloatingTimerState } from "../../../systems/floating-timer/types";
 
 // Die App unterscheidet zwischen Lernzeit und zwei Pausenarten.
 type Phase = "focus" | "shortBreak" | "longBreak";
@@ -1121,6 +1122,16 @@ function App() {
     useState(false);
 
   const focusDurationSeconds = durations.focus * 60;
+
+  // Der Desktop-Timer erhält exakt denselben bereits berechneten Zeitwert
+  // wie die Hauptansicht. Er besitzt bewusst keine eigene Zeitmessung.
+  useEffect(() => {
+    const floatingState: FloatingTimerState = {
+      time: formatTime(phase === "focus" ? focusElapsed : breakRemaining),
+      phase,
+    };
+    window.qiqi?.floatingTimer?.update(floatingState);
+  }, [phase, focusElapsed, breakRemaining]);
 
   // ---------------------------------------------------------
   // Timer-Intervall
