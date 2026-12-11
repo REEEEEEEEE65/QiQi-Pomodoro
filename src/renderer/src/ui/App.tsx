@@ -37,6 +37,7 @@ type TopicSubject = {
 const TOPICS_STORAGE_KEY = "qiqi-pomodoro.topics.v1";
 const UI_POSITIONS_STORAGE_KEY = "qiqi-pomodoro.ui-positions.v1";
 const UI_AUTO_HIDE_DELAY_MS = 5000;
+const FLOATING_TIMER_ENABLED_STORAGE_KEY = "qiqi-pomodoro.floating-timer-enabled.v1";
 
 type UiPosition = { x: number; y: number };
 type UiPositions = Record<string, UiPosition>;
@@ -1099,6 +1100,15 @@ function App() {
 
   const [completedSessions, setCompletedSessions] = useState(0);
 
+  // Der lokale Schalter steuert das separate Desktop-Fenster und bleibt gespeichert.
+  const [floatingTimerEnabled, setFloatingTimerEnabled] = useState(() => {
+    try {
+      return window.localStorage.getItem(FLOATING_TIMER_ENABLED_STORAGE_KEY) !== "false";
+    } catch {
+      return true;
+    }
+  });
+
   // ---------------------------------------------------------
   // Lernziel und QiQi-Platzhalter
   // ---------------------------------------------------------
@@ -1132,6 +1142,21 @@ function App() {
     };
     window.qiqi?.floatingTimer?.update(floatingState);
   }, [phase, focusElapsed, breakRemaining]);
+
+  // Der Zustand wird sowohl lokal als auch im Electron-Hauptprozess gespeichert.
+  // Dadurch bleibt die Auswahl nach einem Neustart erhalten.
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        FLOATING_TIMER_ENABLED_STORAGE_KEY,
+        String(floatingTimerEnabled)
+      );
+    } catch {
+      // Bei deaktiviertem oder nicht verfügbarem Storage bleibt die App bedienbar.
+    }
+
+    window.qiqi?.floatingTimer?.setEnabled(floatingTimerEnabled);
+  }, [floatingTimerEnabled]);
 
   // ---------------------------------------------------------
   // Timer-Intervall
@@ -1760,6 +1785,25 @@ function App() {
             <div className="settings-section settings-management-section">
               <h2>Oberfläche</h2>
               <p>Verwalte die Anordnung deiner Elemente oder setze den Timer zurück.</p>
+              <div className="floating-timer-setting">
+                <div className="floating-timer-setting-copy">
+                  <strong>Floating Timer anzeigen</strong>
+                  <span>
+                    Zeigt die schwebende Uhr auf deinem Desktop, wenn QiQi Pomodoro
+                    nicht im Vordergrund ist.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={floatingTimerEnabled}
+                  className={`floating-timer-toggle ${floatingTimerEnabled ? "is-on" : ""}`}
+                  onClick={() => setFloatingTimerEnabled((current) => !current)}
+                  aria-label="Floating Timer anzeigen"
+                >
+                  <span />
+                </button>
+              </div>
               <div className="settings-management-actions">
                 <button
                   type="button"

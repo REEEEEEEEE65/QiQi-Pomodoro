@@ -3,6 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   FLOATING_TIMER_STATE_CHANNEL,
+  FLOATING_TIMER_ENABLED_CHANNEL,
   FLOATING_TIMER_UPDATE_CHANNEL,
   type FloatingTimerState,
 } from "./types";
@@ -14,6 +15,7 @@ type SavedWindowPosition = {
 
 const WINDOW_SIZE = 164;
 const WINDOW_MARGIN = 28;
+const ENABLED_FILE_NAME = "floating-timer-enabled.json";
 
 /**
  * Verwaltet das separate, schwebende Timerfenster.
@@ -22,6 +24,8 @@ const WINDOW_MARGIN = 28;
 export class FloatingTimerWindowManager {
   private floatingWindow: BrowserWindow | null = null;
   private mainWindow: BrowserWindow | null = null;
+  // Der Schalter wird separat gespeichert und über Neustarts hinweg beibehalten.
+  private enabled = true;
 
   // Das Floating Window erhält beim Start einen sicheren Standardzustand.
   private latestState: FloatingTimerState = {
@@ -32,8 +36,17 @@ export class FloatingTimerWindowManager {
   constructor() {
     // Der IPC-Empfänger wird einmal registriert und akzeptiert nur Nachrichten
     // vom aktuell verbundenen Hauptfenster.
+    this.enabled = this.readEnabledPreference();
+
     ipcMain.on(FLOATING_TIMER_UPDATE_CHANNEL, (event, payload: unknown) => {
       this.handleTimerUpdate(event, payload);
+    });
+
+    // Nur das Hauptfenster darf den Sichtbarkeitsschalter verändern.
+    ipcMain.on(FLOATING_TIMER_ENABLED_CHANNEL, (event, payload: unknown) => {
+      if (!this.mainWindow || event.sender !== this.mainWindow.webContents) return;
+      if (typeof payload !== "boolean") return;
+      this.setEnabled(payload);
     });
   }
 
@@ -76,7 +89,11 @@ export class FloatingTimerWindowManager {
     this.floatingWindow.on("closed", () => {
       this.floatingWindow = null;
     });
-    this.floatingWindow.webContents.on("did-finish-load", () => this.sendLatestState());
+    this.floatingWindow.webContents.on("did-finish-load", () => {
+      this.sendLatestState();
+      // Bei aktiviertem Schalter wird das Fenster erst beim Verlassen der App sichtbar.
+      if (this.enabled && this.mainWindow && !this.mainWindow.isFocused()) this.show();
+    });
 
     if (process.env.ELECTRON_RENDERER_URL) {
       void this.floatingWindow.loadURL(`${process.env.ELECTRON_RENDERER_URL}/floating.html`);
@@ -92,8 +109,12 @@ export class FloatingTimerWindowManager {
     // QiQi Pomodoro im Vordergrund: Floating Timer verbergen.
     window.on("focus", () => this.hide());
 
-    // Zu einer anderen Anwendung wechseln: Floating Timer ohne Fokusraub zeigen.
-    window.on("blur", () => this.show());
+    // Beim Verlassen der Haupt-App wird das Fenster nur angezeigt,
+    // wenn der Benutzer den Floating Timer aktiviert hat.
+    window.on("blur", () => this.showIfEnabled());
+
+    // Direkt nach dem Verknüpfen den gespeicherten Schalterzustand anwenden.
+    if (!this.enabled) this.hide();
   }
 
   /** Sichert die Fensterposition vor dem Beenden der Anwendung. */
@@ -132,7 +153,49 @@ export class FloatingTimerWindowManager {
     this.sendLatestState();
   }
 
+  /** Ändert den Schalterzustand und speichert ihn dauerhaft. */
+  private setEnabled(enabled: boolean): void {
+    this.enabled = enabled;
+    this.writeEnabledPreference();
+
+    if (!enabled) {
+      this.hide();
+      return;
+    }
+
+    // Ist die Haupt-App gerade nicht im Vordergrund, erscheint das Fenster sofort.
+    if (this.mainWindow && !this.mainWindow.isFocused()) this.show();
+  }
+
+  private showIfEnabled(): void {
+    if (this.enabled) this.show();
+  }
+
+  private readEnabledPreference(): boolean {
+    try {
+      const filePath = this.getEnabledFilePath();
+      if (!existsSync(filePath)) return true;
+      const parsed: unknown = JSON.parse(readFileSync(filePath, "utf-8"));
+      return typeof parsed === "boolean" ? parsed : true;
+    } catch {
+      return true;
+    }
+  }
+
+  private writeEnabledPreference(): void {
+    try {
+      writeFileSync(this.getEnabledFilePath(), JSON.stringify(this.enabled), "utf-8");
+    } catch (error) {
+      console.error("Floating-Timer-Einstellung konnte nicht gespeichert werden:", error);
+    }
+  }
+
+  private getEnabledFilePath(): string {
+    return join(app.getPath("userData"), ENABLED_FILE_NAME);
+  }
+
   private show(): void {
+    if (!this.enabled) return;
     if (!this.floatingWindow || this.floatingWindow.isDestroyed()) return;
     if (!this.floatingWindow.isVisible()) this.floatingWindow.showInactive();
     this.sendLatestState();

@@ -10,3 +10,6 @@ export type FloatingTimerState = {
 /** Zentral definierte IPC-Kanäle verhindern abweichende Schreibweisen. */
 export const FLOATING_TIMER_UPDATE_CHANNEL = "floating-timer:update";
 export const FLOATING_TIMER_STATE_CHANNEL = "floating-timer:state";
+
+/** IPC-Kanal zum Aktivieren oder Deaktivieren des Desktop-Timers. */
+export const FLOATING_TIMER_ENABLED_CHANNEL = "floating-timer:set-enabled";

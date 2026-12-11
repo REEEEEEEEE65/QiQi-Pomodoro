@@ -8,6 +8,7 @@ declare global {
       appVersion?: () => string;
       floatingTimer?: {
         update: (state: FloatingTimerState) => void;
+        setEnabled: (enabled: boolean) => void;
         onState: (callback: (state: FloatingTimerState) => void) => () => void;
       };
     };

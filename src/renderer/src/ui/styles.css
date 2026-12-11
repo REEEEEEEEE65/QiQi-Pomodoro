@@ -2420,3 +2420,73 @@ textarea:focus-visible {
 .home-reset-button {
   flex: 0 0 46px;
 }
+
+
+/* Schalter für das separate Desktop-Fenster des Pomodoro-Timers. */
+.floating-timer-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 0 16px;
+  padding: 14px 15px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.floating-timer-setting-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.floating-timer-setting-copy strong {
+  color: rgba(255, 255, 255, 0.94);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.floating-timer-setting-copy span {
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.floating-timer-toggle {
+  position: relative;
+  flex: 0 0 46px;
+  width: 46px;
+  height: 26px;
+  padding: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  cursor: pointer;
+  transition: background 180ms ease, border-color 180ms ease;
+}
+
+.floating-timer-toggle span {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  transform: translateX(0);
+  transition: transform 180ms ease;
+}
+
+.floating-timer-toggle.is-on {
+  background: rgba(130, 190, 160, 0.75);
+  border-color: rgba(190, 255, 220, 0.7);
+}
+
+.floating-timer-toggle.is-on span {
+  transform: translateX(20px);
+}
+
+.floating-timer-toggle:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.9);
+  outline-offset: 3px;
+}
